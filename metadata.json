@@ -1,0 +1,6 @@
+{
+  "name": "ZYNQO",
+  "description": "Smart Grocery Management System — Manage • Track • Grow",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

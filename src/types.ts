@@ -1,0 +1,150 @@
+export type Language = 'en' | 'ta';
+export type UserRole = 'owner' | 'employee';
+
+export interface StoreSettings {
+  id: number;
+  name: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  gst_number: string;
+  currency_symbol: string;
+  expiry_reminder_days: number;
+  low_stock_threshold: number;
+  plan_tier: string;
+}
+
+export interface User {
+  id: number;
+  store_id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  can_billing: number;
+  can_edit_products: number;
+  can_manage_expiry: number;
+  is_active: number;
+  language: Language;
+}
+
+export interface Product {
+  id: number;
+  store_id: number;
+  product_code: string;
+  name: string;
+  category: string;
+  purchase_price: number;
+  selling_price: number;
+  quantity: number;
+  unit: string;
+  expiry_date: string;
+  supplier: string;
+  low_stock_limit: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface BillItem {
+  id?: number;
+  bill_id?: number;
+  product_id: number;
+  product_code: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  purchase_price?: number;
+  line_total: number;
+}
+
+export interface Bill {
+  id?: number;
+  store_id: number;
+  bill_number: string;
+  client_bill_id: string;
+  cashier_id: number;
+  cashier_name: string;
+  customer_name: string;
+  customer_phone: string;
+  payment_method: 'Cash' | 'UPI' | 'Card';
+  subtotal: number;
+  discount: number;
+  tax_amount: number;
+  total_amount: number;
+  total_cost?: number;
+  synced_from_offline: number;
+  pending_sync?: boolean;
+  created_at: string;
+  items: BillItem[];
+}
+
+export interface InventoryLog {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_code: string;
+  user_name: string;
+  change_qty: number;
+  previous_qty: number;
+  new_qty: number;
+  reason: string;
+  note: string;
+  created_at: string;
+}
+
+export interface ExpiryLog {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_code: string;
+  user_name: string;
+  previous_expiry: string;
+  new_expiry: string;
+  action: string;
+  note: string;
+  created_at: string;
+}
+
+export interface SalesReport {
+  summary: {
+    total_bills: number;
+    total_revenue: number;
+    total_cost: number;
+    total_discount: number;
+    avg_bill_value: number;
+    total_profit: number;
+    profit_margin_pct: number;
+    today_bills: number;
+    today_revenue: number;
+    today_profit: number;
+  };
+  inventoryValuation: {
+    total_skus: number;
+    total_units: number;
+    cost_value: number;
+    retail_value: number;
+  };
+  paymentBreakdown: Array<{ payment_method: string; count: number; total: number }>;
+  dailySales: Array<{ day: string; bills_count: number; revenue: number; profit: number }>;
+  topProducts: Array<{ product_code: string; product_name: string; units_sold: number; revenue: number; profit: number }>;
+}
+
+export type PendingOpType = 'CREATE_BILL' | 'ADJUST_STOCK' | 'UPDATE_EXPIRY';
+
+export interface PendingOp {
+  opId: string;
+  type: PendingOpType;
+  storeId: number;
+  createdAt: string;
+  payload: Record<string, unknown>;
+  lastError?: string;
+}
+
+export type AppScreen =
+  | 'dashboard'
+  | 'billing'
+  | 'products'
+  | 'inventory'
+  | 'expiry'
+  | 'alerts'
+  | 'reports'
+  | 'settings';
