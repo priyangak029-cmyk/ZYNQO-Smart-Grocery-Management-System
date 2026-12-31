@@ -185,7 +185,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Quick Actions Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {(isOwner || user.can_billing === 1) && (
           <button
             type="button"
@@ -211,6 +211,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <CalendarClock className="w-5 h-5 text-emerald-700" />
           <p className="mt-2.5 text-sm font-semibold text-slate-900">{t.dashboard.checkExpiry}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('forecast')}
+          className="p-4 bg-white hover:bg-emerald-50 border border-slate-200 rounded-2xl text-left transition-colors"
+        >
+          <TrendingUp className="w-5 h-5 text-emerald-700" />
+          <p className="mt-2.5 text-sm font-semibold text-slate-900">{t.nav.forecast}</p>
         </button>
         <button
           type="button"

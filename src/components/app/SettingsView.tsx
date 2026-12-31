@@ -62,7 +62,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Employees state
   const [employees, setEmployees] = useState<User[]>([]);
   const [empName, setEmpName] = useState('');
-  const [empEmail, setEmpEmail] = useState('');
+  const [empUsername, setEmpUsername] = useState('');
   const [empPassword, setEmpPassword] = useState('');
   const [empCanBilling, setEmpCanBilling] = useState(true);
   const [empMsg, setEmpMsg] = useState('');
@@ -112,13 +112,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await api.createEmployee({
         name: empName,
-        email: empEmail,
+        username: empUsername,
         password: empPassword,
         can_billing: empCanBilling,
       });
       setEmployees((prev) => [res.employee, ...prev]);
       setEmpName('');
-      setEmpEmail('');
+      setEmpUsername('');
       setEmpPassword('');
       setEmpCanBilling(true);
       setEmpMsg(`Employee account created for ${res.employee.email}.`);
@@ -380,10 +380,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm"
                 />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={empEmail}
-                  onChange={(e) => setEmpEmail(e.target.value)}
+                  minLength={3}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  pattern="[a-zA-Z0-9._@-]{3,80}"
+                  title="3–80 characters: letters, numbers, ., _, -, or @ (no spaces)"
+                  value={empUsername}
+                  onChange={(e) => setEmpUsername(e.target.value)}
                   placeholder={t.settings.employeeEmail}
                   className="h-10 px-3 rounded-xl border border-slate-300 bg-white text-sm"
                 />

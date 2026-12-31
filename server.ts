@@ -16,6 +16,10 @@ import {
   type AuthenticatedRequest,
   type AuthenticatedUser,
 } from './server/auth.ts';
+import {
+  computeBillingVelocityForecast,
+  generateAiForecastInsights,
+} from './server/forecast.ts';
 
 const app = express();
 const PORT = 3000;
@@ -24,6 +28,10 @@ app.use(express.json({ limit: '2mb' }));
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function isValidUsername(username: string): boolean {
+  return /^[a-zA-Z0-9._@-]{3,80}$/.test(username);
 }
 
 function formatBillNumber(storeId: number): string {
@@ -63,6 +71,7 @@ app.post('/api/auth/register-store', (req, res) => {
     const {
       storeName,
       ownerName,
+      username,
       email,
       password,
       phone = '',
@@ -72,6 +81,8 @@ app.post('/api/auth/register-store', (req, res) => {
       language = 'en',
     } = req.body ?? {};
 
+    const rawIdentifier = typeof username === 'string' && username.trim() ? username : email;
+
     if (!storeName || typeof storeName !== 'string' || storeName.trim().length < 2) {
       res.status(400).json({ error: 'Store name must be at least 2 characters.' });
       return;
@@ -80,8 +91,8 @@ app.post('/api/auth/register-store', (req, res) => {
       res.status(400).json({ error: 'Owner name must be at least 2 characters.' });
       return;
     }
-    if (!email || typeof email !== 'string' || !isValidEmail(email.trim())) {
-      res.status(400).json({ error: 'Please enter a valid email address.' });
+    if (!rawIdentifier || typeof rawIdentifier !== 'string' || !isValidUsername(rawIdentifier.trim())) {
+      res.status(400).json({ error: 'Username must be 3–80 characters (letters, numbers, ., _, -, or @; no spaces).' });
       return;
     }
     if (!password || typeof password !== 'string' || password.length < 6) {
@@ -89,10 +100,10 @@ app.post('/api/auth/register-store', (req, res) => {
       return;
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+    const cleanIdentifier = rawIdentifier.trim().toLowerCase();
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanIdentifier);
     if (existing) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
+      res.status(409).json({ error: 'This username is already taken. Please choose another.' });
       return;
     }
 
@@ -117,7 +128,7 @@ app.post('/api/auth/register-store', (req, res) => {
           `INSERT INTO users (store_id, name, email, password_hash, role, can_billing, can_edit_products, can_manage_expiry, language)
            VALUES (?, ?, ?, ?, 'owner', 1, 1, 1, ?)`
         )
-        .run(storeId, ownerName.trim(), cleanEmail, passHash, lang);
+        .run(storeId, ownerName.trim(), cleanIdentifier, passHash, lang);
       ownerId = Number(userRes.lastInsertRowid);
 
       db.exec('COMMIT');
@@ -148,22 +159,23 @@ app.post('/api/auth/register-store', (req, res) => {
 // Login (Owner or Employee)
 app.post('/api/auth/login', (req, res) => {
   try {
-    const { email, password, expectedRole } = req.body ?? {};
-    if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
-      res.status(400).json({ error: 'Email and password are required.' });
+    const { username, email, password, expectedRole } = req.body ?? {};
+    const rawIdentifier = typeof username === 'string' && username.trim() ? username : email;
+    if (!rawIdentifier || typeof rawIdentifier !== 'string' || !password || typeof password !== 'string') {
+      res.status(400).json({ error: 'Username and password are required.' });
       return;
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanIdentifier = rawIdentifier.trim().toLowerCase();
     const row = db
       .prepare(
         `SELECT id, store_id, name, email, password_hash, role, can_billing, can_edit_products, can_manage_expiry, is_active, language
          FROM users WHERE email = ?`
       )
-      .get(cleanEmail) as (AuthenticatedUser & { password_hash: string }) | undefined;
+      .get(cleanIdentifier) as (AuthenticatedUser & { password_hash: string }) | undefined;
 
     if (!row || !verifyPassword(password, row.password_hash)) {
-      res.status(401).json({ error: 'Invalid email or password.' });
+      res.status(401).json({ error: 'Invalid username or password.' });
       return;
     }
     if (row.is_active !== 1) {
@@ -967,6 +979,53 @@ app.get('/api/reports/sales', requireAuth, requireOwner, (req: AuthenticatedRequ
   });
 });
 
+// Smart Stock Forecast — Deterministic Billing Velocity (Owner & Employee; costs hidden for employees)
+app.get('/api/forecast/velocity', requireAuth, (req: AuthenticatedRequest, res) => {
+  try {
+    const forecast = computeBillingVelocityForecast(req.user!.store_id, req.user!.role, {
+      lookbackDays: req.query.lookbackDays !== undefined ? Number(req.query.lookbackDays) : undefined,
+      coverageDays: req.query.coverageDays !== undefined ? Number(req.query.coverageDays) : undefined,
+      safetyDays: req.query.safetyDays !== undefined ? Number(req.query.safetyDays) : undefined,
+    });
+    res.json(forecast);
+  } catch (err) {
+    console.error('Velocity forecast error:', err);
+    res.status(500).json({ error: 'Unable to calculate stock forecast.' });
+  }
+});
+
+// Smart Stock Forecast — AI Recommendations via server-side Gemini Interactions API
+app.post('/api/forecast/ai-insights', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { lookbackDays, coverageDays, safetyDays, language } = req.body ?? {};
+    const forecast = computeBillingVelocityForecast(req.user!.store_id, req.user!.role, {
+      lookbackDays: lookbackDays !== undefined ? Number(lookbackDays) : undefined,
+      coverageDays: coverageDays !== undefined ? Number(coverageDays) : undefined,
+      safetyDays: safetyDays !== undefined ? Number(safetyDays) : undefined,
+    });
+
+    if (forecast.items.length === 0) {
+      res.status(400).json({ error: 'Add products to your catalog before generating an AI stock forecast.' });
+      return;
+    }
+
+    const lang = language === 'ta' ? 'ta' : 'en';
+    const insights = await generateAiForecastInsights(forecast, lang);
+    res.json({ forecast, insights });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to generate AI stock forecast.';
+    console.error('AI forecast error:', message);
+    const status = message.includes('GEMINI_API_KEY')
+      ? 503
+      : message.includes('429') || message.includes('RESOURCE_EXHAUSTED')
+        ? 429
+        : message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')
+          ? 403
+          : 502;
+    res.status(status).json({ error: message });
+  }
+});
+
 // Owner-Only Employee Management
 app.get('/api/employees', requireAuth, requireOwner, (req: AuthenticatedRequest, res) => {
   const employees = db
@@ -979,13 +1038,14 @@ app.get('/api/employees', requireAuth, requireOwner, (req: AuthenticatedRequest,
 });
 
 app.post('/api/employees', requireAuth, requireOwner, (req: AuthenticatedRequest, res) => {
-  const { name, email, password, can_billing = true } = req.body ?? {};
+  const { name, username, email, password, can_billing = true } = req.body ?? {};
+  const rawIdentifier = typeof username === 'string' && username.trim() ? username : email;
   if (!name || typeof name !== 'string' || name.trim().length < 2) {
     res.status(400).json({ error: 'Employee name must be at least 2 characters.' });
     return;
   }
-  if (!email || typeof email !== 'string' || !isValidEmail(email.trim())) {
-    res.status(400).json({ error: 'Valid employee email is required.' });
+  if (!rawIdentifier || typeof rawIdentifier !== 'string' || !isValidUsername(rawIdentifier.trim())) {
+    res.status(400).json({ error: 'Username must be 3–80 characters (letters, numbers, ., _, -, or @; no spaces).' });
     return;
   }
   if (!password || typeof password !== 'string' || password.length < 6) {
@@ -993,10 +1053,10 @@ app.post('/api/employees', requireAuth, requireOwner, (req: AuthenticatedRequest
     return;
   }
 
-  const cleanEmail = email.trim().toLowerCase();
-  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+  const cleanIdentifier = rawIdentifier.trim().toLowerCase();
+  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanIdentifier);
   if (exists) {
-    res.status(409).json({ error: 'An account with this email already exists.' });
+    res.status(409).json({ error: 'This username is already taken. Please choose another.' });
     return;
   }
 
@@ -1006,7 +1066,7 @@ app.post('/api/employees', requireAuth, requireOwner, (req: AuthenticatedRequest
       `INSERT INTO users (store_id, name, email, password_hash, role, can_billing, can_edit_products, can_manage_expiry)
        VALUES (?, ?, ?, ?, 'employee', ?, 1, 1)`
     )
-    .run(req.user!.store_id, name.trim(), cleanEmail, passHash, can_billing ? 1 : 0);
+    .run(req.user!.store_id, name.trim(), cleanIdentifier, passHash, can_billing ? 1 : 0);
 
   const employee = db
     .prepare(

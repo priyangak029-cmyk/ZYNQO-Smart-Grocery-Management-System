@@ -1,0 +1,172 @@
+{
+  "products": [
+    {
+      "product_code": "PRD-MILK-01",
+      "name": "Fresh Full Cream Milk 500ml",
+      "category": "Dairy",
+      "purchase_price": 26,
+      "selling_price": 32,
+      "quantity": 6,
+      "unit": "pack",
+      "expiry_date": "2026-12-29",
+      "supplier": "Kaveri Dairy Co-op",
+      "low_stock_limit": 10
+    },
+    {
+      "product_code": "PRD-BREAD-01",
+      "name": "Whole Wheat Sandwich Bread",
+      "category": "Bakery",
+      "purchase_price": 34,
+      "selling_price": 45,
+      "quantity": 9,
+      "unit": "pack",
+      "expiry_date": "2027-01-01",
+      "supplier": "Sunrise Bakers",
+      "low_stock_limit": 8
+    },
+    {
+      "product_code": "PRD-CURD-01",
+      "name": "Set Curd Cup 400g",
+      "category": "Dairy",
+      "purchase_price": 28,
+      "selling_price": 36,
+      "quantity": 12,
+      "unit": "cup",
+      "expiry_date": "2027-01-02",
+      "supplier": "Kaveri Dairy Co-op",
+      "low_stock_limit": 8
+    },
+    {
+      "product_code": "PRD-PANEER-01",
+      "name": "Fresh Malai Paneer 200g",
+      "category": "Dairy",
+      "purchase_price": 72,
+      "selling_price": 95,
+      "quantity": 7,
+      "unit": "pack",
+      "expiry_date": "2027-01-04",
+      "supplier": "Kaveri Dairy Co-op",
+      "low_stock_limit": 6
+    },
+    {
+      "product_code": "PRD-JUICE-01",
+      "name": "Mango Fruit Drink 1L",
+      "category": "Beverages",
+      "purchase_price": 78,
+      "selling_price": 105,
+      "quantity": 14,
+      "unit": "bottle",
+      "expiry_date": "2027-01-08",
+      "supplier": "Deccan Fresh Foods",
+      "low_stock_limit": 6
+    },
+    {
+      "product_code": "PRD-BISCUIT-01",
+      "name": "Butter Cream Biscuits 250g",
+      "category": "Snacks",
+      "purchase_price": 28,
+      "selling_price": 40,
+      "quantity": 18,
+      "unit": "pack",
+      "expiry_date": "2027-01-13",
+      "supplier": "Deccan Fresh Foods",
+      "low_stock_limit": 10
+    },
+    {
+      "product_code": "PRD-EGG-01",
+      "name": "Farm Fresh Eggs (Tray of 6)",
+      "category": "Dairy & Eggs",
+      "purchase_price": 36,
+      "selling_price": 48,
+      "quantity": 0,
+      "unit": "pack",
+      "expiry_date": "2027-01-10",
+      "supplier": "GreenValley Poultry",
+      "low_stock_limit": 10
+    },
+    {
+      "product_code": "PRD-RICE-01",
+      "name": "Sona Masoori Rice 5kg",
+      "category": "Grains",
+      "purchase_price": 260,
+      "selling_price": 320,
+      "quantity": 6,
+      "unit": "bag",
+      "expiry_date": "2027-09-30",
+      "supplier": "Thanjavur Agro Mills",
+      "low_stock_limit": 10
+    },
+    {
+      "product_code": "PRD-OIL-01",
+      "name": "Cold-Pressed Groundnut Oil 1L",
+      "category": "Oils",
+      "purchase_price": 158,
+      "selling_price": 195,
+      "quantity": 5,
+      "unit": "bottle",
+      "expiry_date": "2027-08-15",
+      "supplier": "Kongu Oil Press",
+      "low_stock_limit": 8
+    },
+    {
+      "product_code": "PRD-SUGAR-01",
+      "name": "Refined White Sugar 1kg",
+      "category": "Staples",
+      "purchase_price": 40,
+      "selling_price": 48,
+      "quantity": 8,
+      "unit": "pack",
+      "expiry_date": "2027-11-20",
+      "supplier": "Thanjavur Agro Mills",
+      "low_stock_limit": 12
+    },
+    {
+      "product_code": "PRD-DAL-01",
+      "name": "Toor Dal Premium 1kg",
+      "category": "Pulses",
+      "purchase_price": 128,
+      "selling_price": 160,
+      "quantity": 22,
+      "unit": "pack",
+      "expiry_date": "2027-07-01",
+      "supplier": "Thanjavur Agro Mills",
+      "low_stock_limit": 10
+    },
+    {
+      "product_code": "PRD-TEA-01",
+      "name": "Assam Dust Tea 500g",
+      "category": "Beverages",
+      "purchase_price": 145,
+      "selling_price": 190,
+      "quantity": 16,
+      "unit": "pack",
+      "expiry_date": "2027-10-10",
+      "supplier": "Nilgiri Leaf Traders",
+      "low_stock_limit": 8
+    },
+    {
+      "product_code": "PRD-JAM-01",
+      "name": "Mixed Berry Gourmet Jam 500g",
+      "category": "Spreads",
+      "purchase_price": 140,
+      "selling_price": 185,
+      "quantity": 18,
+      "unit": "jar",
+      "expiry_date": "2027-06-30",
+      "supplier": "Deccan Fresh Foods",
+      "low_stock_limit": 6
+    },
+    {
+      "product_code": "PRD-PICKLE-01",
+      "name": "Spicy Mango Pickle 300g",
+      "category": "Condiments",
+      "purchase_price": 62,
+      "selling_price": 85,
+      "quantity": 15,
+      "unit": "jar",
+      "expiry_date": "2027-05-20",
+      "supplier": "Deccan Fresh Foods",
+      "low_stock_limit": 6
+    }
+  ]
+}

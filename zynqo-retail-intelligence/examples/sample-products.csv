@@ -1,0 +1,15 @@
+product_code,name,category,purchase_price,selling_price,quantity,unit,expiry_date,supplier,low_stock_limit
+PRD-MILK-01,Fresh Full Cream Milk 500ml,Dairy,26,32,6,pack,2026-12-29,Kaveri Dairy Co-op,10
+PRD-BREAD-01,Whole Wheat Sandwich Bread,Bakery,34,45,9,pack,2027-01-01,Sunrise Bakers,8
+PRD-CURD-01,Set Curd Cup 400g,Dairy,28,36,12,cup,2027-01-02,Kaveri Dairy Co-op,8
+PRD-PANEER-01,Fresh Malai Paneer 200g,Dairy,72,95,7,pack,2027-01-04,Kaveri Dairy Co-op,6
+PRD-JUICE-01,Mango Fruit Drink 1L,Beverages,78,105,14,bottle,2027-01-08,Deccan Fresh Foods,6
+PRD-BISCUIT-01,Butter Cream Biscuits 250g,Snacks,28,40,18,pack,2027-01-13,Deccan Fresh Foods,10
+PRD-EGG-01,Farm Fresh Eggs (Tray of 6),Dairy & Eggs,36,48,0,pack,2027-01-10,GreenValley Poultry,10
+PRD-RICE-01,Sona Masoori Rice 5kg,Grains,260,320,6,bag,2027-09-30,Thanjavur Agro Mills,10
+PRD-OIL-01,Cold-Pressed Groundnut Oil 1L,Oils,158,195,5,bottle,2027-08-15,Kongu Oil Press,8
+PRD-SUGAR-01,Refined White Sugar 1kg,Staples,40,48,8,pack,2027-11-20,Thanjavur Agro Mills,12
+PRD-DAL-01,Toor Dal Premium 1kg,Pulses,128,160,22,pack,2027-07-01,Thanjavur Agro Mills,10
+PRD-TEA-01,Assam Dust Tea 500g,Beverages,145,190,16,pack,2027-10-10,Nilgiri Leaf Traders,8
+PRD-JAM-01,Mixed Berry Gourmet Jam 500g,Spreads,140,185,18,jar,2027-06-30,Deccan Fresh Foods,6
+PRD-PICKLE-01,Spicy Mango Pickle 300g,Condiments,62,85,15,jar,2027-05-20,Deccan Fresh Foods,6

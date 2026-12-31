@@ -8,6 +8,7 @@ import { BillingView } from './components/app/BillingView';
 import { ProductsView } from './components/app/ProductsView';
 import { InventoryView } from './components/app/InventoryView';
 import { ExpiryView } from './components/app/ExpiryView';
+import { ForecastView } from './components/app/ForecastView';
 import { AlertsView } from './components/app/AlertsView';
 import { ReportsView } from './components/app/ReportsView';
 import { SettingsView } from './components/app/SettingsView';
@@ -332,6 +333,19 @@ export default function App() {
               setStore(res.store);
             }
           }}
+        />
+      )}
+
+      {activeScreen === 'forecast' && (
+        <ForecastView
+          user={user}
+          store={store}
+          products={products}
+          bills={bills}
+          isOnline={isOnline}
+          language={language}
+          onDataChanged={loadWorkspaceData}
+          onNavigate={setActiveScreen}
         />
       )}
 

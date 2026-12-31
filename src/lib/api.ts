@@ -1,4 +1,5 @@
 import type {
+  AiForecastInsight,
   Bill,
   ExpiryLog,
   InventoryLog,
@@ -8,6 +9,7 @@ import type {
   SalesReport,
   StoreSettings,
   User,
+  VelocityForecastResponse,
 } from '../types';
 import {
   getPendingOps,
@@ -51,7 +53,7 @@ export const api = {
   registerStore: (payload: {
     storeName: string;
     ownerName: string;
-    email: string;
+    username: string;
     password: string;
     phone?: string;
     address?: string;
@@ -64,7 +66,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  login: (payload: { email: string; password: string; expectedRole?: 'owner' | 'employee' }) =>
+  login: (payload: { username: string; password: string; expectedRole?: 'owner' | 'employee' }) =>
     apiFetch<{ token: string; user: User; store: StoreSettings }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -147,8 +149,28 @@ export const api = {
 
   getSalesReport: () => apiFetch<SalesReport>('/api/reports/sales'),
 
+  getVelocityForecast: (params: { lookbackDays?: number; coverageDays?: number; safetyDays?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.lookbackDays !== undefined) qs.set('lookbackDays', String(params.lookbackDays));
+    if (params.coverageDays !== undefined) qs.set('coverageDays', String(params.coverageDays));
+    if (params.safetyDays !== undefined) qs.set('safetyDays', String(params.safetyDays));
+    const query = qs.toString();
+    return apiFetch<VelocityForecastResponse>(`/api/forecast/velocity${query ? `?${query}` : ''}`);
+  },
+
+  generateAiForecast: (payload: {
+    lookbackDays?: number;
+    coverageDays?: number;
+    safetyDays?: number;
+    language?: Language;
+  }) =>
+    apiFetch<{ forecast: VelocityForecastResponse; insights: AiForecastInsight }>('/api/forecast/ai-insights', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   getEmployees: () => apiFetch<{ employees: User[] }>('/api/employees'),
-  createEmployee: (payload: { name: string; email: string; password: string; can_billing: boolean }) =>
+  createEmployee: (payload: { name: string; username: string; password: string; can_billing: boolean }) =>
     apiFetch<{ employee: User }>('/api/employees', {
       method: 'POST',
       body: JSON.stringify(payload),

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, Lock, Mail, ShieldCheck, User as UserIcon, WifiOff } from 'lucide-react';
+import { ArrowLeft, Building2, Lock, ShieldCheck, User as UserIcon, WifiOff } from 'lucide-react';
 import { ZynqoLogo } from './ZynqoBrand';
 import { api, setAuthToken } from '../lib/api';
 import { getOfflineSessionSnapshot, saveOfflineSessionSnapshot } from '../lib/offlineDb';
@@ -29,13 +29,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [offlineSnapshot, setOfflineSnapshot] = useState<{ user: User; store: StoreSettings } | null>(null);
 
   // Login state
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
   // Register store state
   const [storeName, setStoreName] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
+  const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regAddress, setRegAddress] = useState('');
@@ -68,7 +68,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setLoading(true);
     try {
       const expectedRole = mode === 'employee_login' ? 'employee' : 'owner';
-      const res = await api.login({ email: loginEmail, password: loginPassword, expectedRole });
+      const res = await api.login({ username: loginUsername, password: loginPassword, expectedRole });
       setAuthToken(res.token);
       await saveOfflineSessionSnapshot(res.user, res.store);
       onAuthenticated(res.user, res.store, false);
@@ -87,7 +87,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       const res = await api.registerStore({
         storeName,
         ownerName,
-        email: regEmail,
+        username: regUsername,
         password: regPassword,
         phone: regPhone,
         address: regAddress,
@@ -216,15 +216,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                   <input
-                    type="email"
+                    type="text"
                     required
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder={mode === 'owner_login' ? 'owner@yourstore.com' : 'staff@yourstore.com'}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
+                    placeholder={mode === 'owner_login' ? 'e.g. arun_owner' : 'e.g. staff1'}
                     className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                 </div>
@@ -311,13 +314,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Owner Email</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Username</label>
                   <input
-                    type="email"
+                    type="text"
                     required
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="owner@store.in"
+                    minLength={3}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    pattern="[a-zA-Z0-9._@-]{3,80}"
+                    title="3–80 characters: letters, numbers, ., _, -, or @ (no spaces)"
+                    value={regUsername}
+                    onChange={(e) => setRegUsername(e.target.value)}
+                    placeholder="e.g. arun_owner"
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                 </div>

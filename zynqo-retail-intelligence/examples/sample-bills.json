@@ -1,0 +1,174 @@
+{
+  "bills": [
+    {
+      "bill_number": "INV-2026-1001",
+      "payment_method": "UPI",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-18T09:15:00Z",
+      "items": [
+        { "product_code": "PRD-RICE-01", "product_name": "Sona Masoori Rice 5kg", "quantity": 2, "unit_price": 320, "purchase_price": 260, "line_total": 640 },
+        { "product_code": "PRD-DAL-01", "product_name": "Toor Dal Premium 1kg", "quantity": 2, "unit_price": 160, "purchase_price": 128, "line_total": 320 },
+        { "product_code": "PRD-SUGAR-01", "product_name": "Refined White Sugar 1kg", "quantity": 3, "unit_price": 48, "purchase_price": 40, "line_total": 144 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1002",
+      "payment_method": "Cash",
+      "discount": 10,
+      "tax_amount": 0,
+      "created_at": "2026-12-19T11:30:00Z",
+      "items": [
+        { "product_code": "PRD-OIL-01", "product_name": "Cold-Pressed Groundnut Oil 1L", "quantity": 2, "unit_price": 195, "purchase_price": 158, "line_total": 390 },
+        { "product_code": "PRD-EGG-01", "product_name": "Farm Fresh Eggs (Tray of 6)", "quantity": 4, "unit_price": 48, "purchase_price": 36, "line_total": 192 },
+        { "product_code": "PRD-BREAD-01", "product_name": "Whole Wheat Sandwich Bread", "quantity": 2, "unit_price": 45, "purchase_price": 34, "line_total": 90 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1003",
+      "payment_method": "UPI",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-20T18:05:00Z",
+      "items": [
+        { "product_code": "PRD-RICE-01", "product_name": "Sona Masoori Rice 5kg", "quantity": 2, "unit_price": 320, "purchase_price": 260, "line_total": 640 },
+        { "product_code": "PRD-TEA-01", "product_name": "Assam Dust Tea 500g", "quantity": 2, "unit_price": 190, "purchase_price": 145, "line_total": 380 },
+        { "product_code": "PRD-CURD-01", "product_name": "Set Curd Cup 400g", "quantity": 2, "unit_price": 36, "purchase_price": 28, "line_total": 72 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1004",
+      "payment_method": "Card",
+      "discount": 20,
+      "tax_amount": 0,
+      "created_at": "2026-12-21T16:40:00Z",
+      "items": [
+        { "product_code": "PRD-OIL-01", "product_name": "Cold-Pressed Groundnut Oil 1L", "quantity": 3, "unit_price": 195, "purchase_price": 158, "line_total": 585 },
+        { "product_code": "PRD-DAL-01", "product_name": "Toor Dal Premium 1kg", "quantity": 3, "unit_price": 160, "purchase_price": 128, "line_total": 480 },
+        { "product_code": "PRD-BISCUIT-01", "product_name": "Butter Cream Biscuits 250g", "quantity": 2, "unit_price": 40, "purchase_price": 28, "line_total": 80 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1005",
+      "payment_method": "Cash",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-22T08:50:00Z",
+      "items": [
+        { "product_code": "PRD-EGG-01", "product_name": "Farm Fresh Eggs (Tray of 6)", "quantity": 5, "unit_price": 48, "purchase_price": 36, "line_total": 240 },
+        { "product_code": "PRD-SUGAR-01", "product_name": "Refined White Sugar 1kg", "quantity": 4, "unit_price": 48, "purchase_price": 40, "line_total": 192 },
+        { "product_code": "PRD-MILK-01", "product_name": "Fresh Full Cream Milk 500ml", "quantity": 3, "unit_price": 32, "purchase_price": 26, "line_total": 96 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1006",
+      "payment_method": "UPI",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-23T19:10:00Z",
+      "items": [
+        { "product_code": "PRD-RICE-01", "product_name": "Sona Masoori Rice 5kg", "quantity": 3, "unit_price": 320, "purchase_price": 260, "line_total": 960 },
+        { "product_code": "PRD-PANEER-01", "product_name": "Fresh Malai Paneer 200g", "quantity": 2, "unit_price": 95, "purchase_price": 72, "line_total": 190 },
+        { "product_code": "PRD-JUICE-01", "product_name": "Mango Fruit Drink 1L", "quantity": 1, "unit_price": 105, "purchase_price": 78, "line_total": 105 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1007",
+      "payment_method": "UPI",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-24T12:25:00Z",
+      "items": [
+        { "product_code": "PRD-TEA-01", "product_name": "Assam Dust Tea 500g", "quantity": 3, "unit_price": 190, "purchase_price": 145, "line_total": 570 },
+        { "product_code": "PRD-EGG-01", "product_name": "Farm Fresh Eggs (Tray of 6)", "quantity": 4, "unit_price": 48, "purchase_price": 36, "line_total": 192 },
+        { "product_code": "PRD-CURD-01", "product_name": "Set Curd Cup 400g", "quantity": 2, "unit_price": 36, "purchase_price": 28, "line_total": 72 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1008",
+      "payment_method": "Cash",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-25T10:15:00Z",
+      "items": [
+        { "product_code": "PRD-RICE-01", "product_name": "Sona Masoori Rice 5kg", "quantity": 2, "unit_price": 320, "purchase_price": 260, "line_total": 640 },
+        { "product_code": "PRD-OIL-01", "product_name": "Cold-Pressed Groundnut Oil 1L", "quantity": 2, "unit_price": 195, "purchase_price": 158, "line_total": 390 },
+        { "product_code": "PRD-SUGAR-01", "product_name": "Refined White Sugar 1kg", "quantity": 5, "unit_price": 48, "purchase_price": 40, "line_total": 240 },
+        { "product_code": "PRD-PICKLE-01", "product_name": "Spicy Mango Pickle 300g", "quantity": 1, "unit_price": 85, "purchase_price": 62, "line_total": 85 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1009",
+      "payment_method": "UPI",
+      "discount": 15,
+      "tax_amount": 0,
+      "created_at": "2026-12-26T17:30:00Z",
+      "items": [
+        { "product_code": "PRD-DAL-01", "product_name": "Toor Dal Premium 1kg", "quantity": 3, "unit_price": 160, "purchase_price": 128, "line_total": 480 },
+        { "product_code": "PRD-EGG-01", "product_name": "Farm Fresh Eggs (Tray of 6)", "quantity": 5, "unit_price": 48, "purchase_price": 36, "line_total": 240 },
+        { "product_code": "PRD-BREAD-01", "product_name": "Whole Wheat Sandwich Bread", "quantity": 2, "unit_price": 45, "purchase_price": 34, "line_total": 90 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1010",
+      "payment_method": "Card",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-27T14:00:00Z",
+      "items": [
+        { "product_code": "PRD-RICE-01", "product_name": "Sona Masoori Rice 5kg", "quantity": 3, "unit_price": 320, "purchase_price": 260, "line_total": 960 },
+        { "product_code": "PRD-TEA-01", "product_name": "Assam Dust Tea 500g", "quantity": 2, "unit_price": 190, "purchase_price": 145, "line_total": 380 },
+        { "product_code": "PRD-JUICE-01", "product_name": "Mango Fruit Drink 1L", "quantity": 2, "unit_price": 105, "purchase_price": 78, "line_total": 210 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1011",
+      "payment_method": "UPI",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-28T09:45:00Z",
+      "items": [
+        { "product_code": "PRD-OIL-01", "product_name": "Cold-Pressed Groundnut Oil 1L", "quantity": 3, "unit_price": 195, "purchase_price": 158, "line_total": 585 },
+        { "product_code": "PRD-SUGAR-01", "product_name": "Refined White Sugar 1kg", "quantity": 4, "unit_price": 48, "purchase_price": 40, "line_total": 192 },
+        { "product_code": "PRD-PANEER-01", "product_name": "Fresh Malai Paneer 200g", "quantity": 1, "unit_price": 95, "purchase_price": 72, "line_total": 95 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1012",
+      "payment_method": "Cash",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-29T18:20:00Z",
+      "items": [
+        { "product_code": "PRD-EGG-01", "product_name": "Farm Fresh Eggs (Tray of 6)", "quantity": 6, "unit_price": 48, "purchase_price": 36, "line_total": 288 },
+        { "product_code": "PRD-DAL-01", "product_name": "Toor Dal Premium 1kg", "quantity": 2, "unit_price": 160, "purchase_price": 128, "line_total": 320 },
+        { "product_code": "PRD-BISCUIT-01", "product_name": "Butter Cream Biscuits 250g", "quantity": 3, "unit_price": 40, "purchase_price": 28, "line_total": 120 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1013",
+      "payment_method": "UPI",
+      "discount": 0,
+      "tax_amount": 0,
+      "created_at": "2026-12-30T11:05:00Z",
+      "items": [
+        { "product_code": "PRD-RICE-01", "product_name": "Sona Masoori Rice 5kg", "quantity": 2, "unit_price": 320, "purchase_price": 260, "line_total": 640 },
+        { "product_code": "PRD-OIL-01", "product_name": "Cold-Pressed Groundnut Oil 1L", "quantity": 2, "unit_price": 195, "purchase_price": 158, "line_total": 390 },
+        { "product_code": "PRD-CURD-01", "product_name": "Set Curd Cup 400g", "quantity": 2, "unit_price": 36, "purchase_price": 28, "line_total": 72 }
+      ]
+    },
+    {
+      "bill_number": "INV-2026-1014",
+      "payment_method": "UPI",
+      "discount": 5,
+      "tax_amount": 0,
+      "created_at": "2026-12-31T15:50:00Z",
+      "items": [
+        { "product_code": "PRD-EGG-01", "product_name": "Farm Fresh Eggs (Tray of 6)", "quantity": 4, "unit_price": 48, "purchase_price": 36, "line_total": 192 },
+        { "product_code": "PRD-SUGAR-01", "product_name": "Refined White Sugar 1kg", "quantity": 3, "unit_price": 48, "purchase_price": 40, "line_total": 144 },
+        { "product_code": "PRD-TEA-01", "product_name": "Assam Dust Tea 500g", "quantity": 1, "unit_price": 190, "purchase_price": 145, "line_total": 190 },
+        { "product_code": "PRD-BREAD-01", "product_name": "Whole Wheat Sandwich Bread", "quantity": 1, "unit_price": 45, "purchase_price": 34, "line_total": 45 }
+      ]
+    }
+  ]
+}

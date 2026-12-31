@@ -139,12 +139,78 @@ export interface PendingOp {
   lastError?: string;
 }
 
+export type ForecastUrgency = 'out_of_stock' | 'critical' | 'high' | 'medium' | 'healthy' | 'slow_mover';
+
+export interface VelocityForecastItem {
+  product_id: number;
+  product_code: string;
+  name: string;
+  category: string;
+  supplier: string;
+  unit: string;
+  current_stock: number;
+  low_stock_limit: number;
+  expiry_date: string;
+  days_until_expiry: number | null;
+  units_sold: number;
+  daily_velocity: number;
+  stock_runway_days: number | null;
+  recommended_reorder_qty: number;
+  urgency: ForecastUrgency;
+  expiry_risk_warning: string | null;
+  selling_price: number;
+  purchase_price?: number;
+  estimated_reorder_cost?: number;
+  capital_tied_up_cost?: number;
+}
+
+export interface VelocityForecastResponse {
+  meta: {
+    as_of_date: string;
+    lookback_days: number;
+    observation_days: number;
+    coverage_days: number;
+    safety_days: number;
+    bills_analyzed: number;
+    role: UserRole;
+    currency_symbol: string;
+  };
+  summary: {
+    total_skus: number;
+    out_of_stock_count: number;
+    critical_count: number;
+    high_risk_count: number;
+    at_risk_total: number;
+    slow_mover_count: number;
+    total_reorder_units: number;
+    estimated_reorder_budget?: number;
+  };
+  items: VelocityForecastItem[];
+}
+
+export interface AiForecastInsight {
+  generated_at: string;
+  model: string;
+  headline: string;
+  executive_summary: string;
+  priority_actions: Array<{
+    product_code: string;
+    product_name: string;
+    action_type: 'reorder_now' | 'reorder_soon' | 'watch_expiry' | 'reduce_order';
+    suggested_qty: number;
+    rationale: string;
+  }>;
+  expiry_watchout: string;
+  cashflow_or_shelf_note: string;
+}
+
 export type AppScreen =
   | 'dashboard'
   | 'billing'
   | 'products'
   | 'inventory'
   | 'expiry'
+  | 'forecast'
   | 'alerts'
   | 'reports'
   | 'settings';
