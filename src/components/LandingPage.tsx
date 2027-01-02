@@ -18,6 +18,8 @@ import {
   Globe,
 } from 'lucide-react';
 import { ZynqoLogo } from './ZynqoBrand';
+import { LandingInteractivePreview } from './LandingInteractivePreview';
+import { LandingTrustSections } from './LandingTrustSections';
 import { api } from '../lib/api';
 import type { Language } from '../types';
 
@@ -78,8 +80,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-            <a href="#home" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
-              Home
+            <a href="#preview" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
+              Preview
             </a>
             <a href="#features" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
               Features
@@ -87,8 +89,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <a href="#pricing" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
               Pricing
             </a>
-            <a href="#about" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
-              About
+            <a href="#faq" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
+              FAQ
             </a>
             <a href="#contact" className="hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0">
               Contact
@@ -134,7 +136,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2">
-            {['Home', 'Features', 'Pricing', 'About', 'Contact'].map((item) => (
+            {['Preview', 'Features', 'Pricing', 'FAQ', 'Contact'].map((item) => (
               <a
                 key={item}
                 href={`#${item.toLowerCase()}`}
@@ -197,13 +199,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   Get Started
                   <ArrowRight className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDemoModalOpen(true)}
+                <a
+                  href="#preview"
                   className="min-h-[48px] px-6 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-sm rounded-xl border border-emerald-200 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
                 >
                   <Play className="w-4 h-4 fill-emerald-800 text-emerald-800" />
-                  Watch Demo
+                  Try Live Preview
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setDemoModalOpen(true)}
+                  className="min-h-[48px] px-4 py-3 text-slate-600 hover:text-emerald-900 font-semibold text-sm rounded-xl transition-colors whitespace-nowrap shrink-0"
+                >
+                  Quick Tour
                 </button>
               </div>
 
@@ -270,6 +278,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Interactive Live Product Preview (POS, Smart Stock Forecast, Expiry Alerts) */}
+      <LandingInteractivePreview />
 
       {/* Features Section — Asymmetric Bento Layout */}
       <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
@@ -366,9 +377,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <span className="text-xs font-medium text-slate-500">05 · Analytics</span>
             </div>
-            <h3 className="mt-5 font-display text-lg font-bold text-slate-900">Sales Reports</h3>
+            <h3 className="mt-5 font-display text-lg font-bold text-slate-900">Reports &amp; AI Stock Forecast</h3>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Owner-only revenue, gross profit, margin percentages, daily trends, payment breakdown, and CSV exports computed directly from real bills.
+              Owner-only profit reports plus a Smart Stock Forecast that tracks daily billing velocity, predicts stockouts, and suggests reorder quantities with optional AI guidance.
             </p>
           </div>
 
@@ -460,6 +471,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      {/* Store Scenarios, Hardware Compatibility, Offline Sync & FAQ */}
+      <LandingTrustSections />
+
       {/* Pricing Section */}
       <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
         <div className="max-w-2xl">
@@ -476,7 +490,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               name: 'Starter Kirana',
               audience: 'For neighborhood single-counter stores',
               price: '₹0',
-              cadence: '/ month · Free Trial',
+              cadence: '/ 30-day free trial',
               featured: false,
               limits: [
                 'Up to 250 active SKUs',
@@ -562,6 +576,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Clear Free-Trial & Data Migration Terms */}
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-slate-600">
+          <div>
+            <p className="font-semibold text-slate-900 text-sm">Free trial terms</p>
+            <p className="mt-1.5 leading-relaxed">
+              Starter includes a 30-day free trial with no card required. Your products, expiry dates, and bills remain intact when upgrading to Growth or Pro.
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold text-slate-900 text-sm">After the trial ends</p>
+            <p className="mt-1.5 leading-relaxed">
+              Nothing is deleted automatically. You can export your sales and forecast data as CSV anytime or upgrade to continue adding new SKUs and staff accounts.
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold text-slate-900 text-sm">Moving from paper or another POS</p>
+            <p className="mt-1.5 leading-relaxed">
+              Start instantly with ZYNQO’s sample starter catalog, add items manually, or send us your existing item sheet via the contact form for assisted onboarding.
+            </p>
+          </div>
+        </div>
       </section>
 
       {/* About Us Section */}
@@ -618,13 +654,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Reach out for bulk catalog onboarding, custom thermal printer setup, or multi-branch assistance.
             </p>
             <div className="mt-8 space-y-4 text-sm text-slate-700">
-              <div className="flex items-center gap-3">
-                <Store className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>ZYNQO Retail Systems · Chennai &amp; Bengaluru</span>
+              <div className="flex items-start gap-3">
+                <Store className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-slate-900">ZYNQO Retail Systems · Chennai &amp; Bengaluru</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Guided setup, staff walkthrough, and paper-to-digital onboarding requests</p>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>support@zynqo.store · +91 44 4812 9000</span>
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-slate-900">support@zynqo.store · +91 44 4812 9000</p>
+                  <p className="text-xs text-slate-500 mt-0.5">English &amp; தமிழ் support · Mon–Sat, 9:30 AM – 7:00 PM IST · Typical reply within 1 business day</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Clock className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-slate-900">Training &amp; migration included on Growth/Pro</p>
+                  <p className="text-xs text-slate-500 mt-0.5">1-on-1 counter setup check for printers, barcode scanners, and employee permissions</p>
+                </div>
               </div>
             </div>
           </div>
@@ -711,10 +760,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-sm text-emerald-100/90">
-            <a href="#home" className="hover:text-white">Home</a>
+            <a href="#preview" className="hover:text-white">Preview</a>
             <a href="#features" className="hover:text-white">Features</a>
             <a href="#pricing" className="hover:text-white">Pricing</a>
-            <a href="#about" className="hover:text-white">About</a>
+            <a href="#faq" className="hover:text-white">FAQ</a>
             <a href="#contact" className="hover:text-white">Contact</a>
             <button type="button" onClick={onLoginClick} className="hover:text-white font-semibold">
               Login
