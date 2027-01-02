@@ -204,6 +204,45 @@ export interface AiForecastInsight {
   cashflow_or_shelf_note: string;
 }
 
+export interface BulkProductRow {
+  product_code: string;
+  name: string;
+  category: string;
+  purchase_price: number;
+  selling_price: number;
+  quantity: number;
+  unit: string;
+  expiry_date: string;
+  supplier: string;
+  low_stock_limit: number;
+}
+
+export interface BulkImportResult {
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: Array<{ row: number; product_code?: string; message: string }>;
+}
+
+export interface ScannedInvoiceItem {
+  product_code: string;
+  name: string;
+  category: string;
+  purchase_price: number;
+  selling_price: number;
+  quantity: number;
+  unit: string;
+  expiry_date: string;
+}
+
+export interface ScannedInvoiceResult {
+  supplier_name: string;
+  invoice_date: string;
+  currency_hint: string;
+  notes: string;
+  items: ScannedInvoiceItem[];
+}
+
 export type AppScreen =
   | 'dashboard'
   | 'billing'

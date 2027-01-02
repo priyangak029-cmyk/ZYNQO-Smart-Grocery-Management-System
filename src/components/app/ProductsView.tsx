@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Plus, Search, Trash2, X } from 'lucide-react';
+import { Camera, Edit2, FileSpreadsheet, Plus, Search, Trash2, X } from 'lucide-react';
 import type { Language, Product, StoreSettings, User } from '../../types';
 import { getT } from '../../i18n/translations';
 import { api } from '../../lib/api';
+import { ProductImportModal } from './ProductImportModal';
 
 interface ProductsViewProps {
   user: User;
@@ -30,6 +31,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [importMode, setImportMode] = useState<'csv' | 'invoice' | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -149,15 +151,35 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold text-slate-900">{t.products.title}</h1>
-        <button
-          type="button"
-          onClick={openAddModal}
-          disabled={!isOnline}
-          className="min-h-[44px] px-4 py-2 bg-[#064E3B] hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl inline-flex items-center gap-2 self-start disabled:opacity-50"
-        >
-          <Plus className="w-4 h-4" />
-          {t.products.addProduct}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportMode('csv')}
+            disabled={!isOnline}
+            className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#064E3B]" />
+            {t.products.importCsv}
+          </button>
+          <button
+            type="button"
+            onClick={() => setImportMode('invoice')}
+            disabled={!isOnline}
+            className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Camera className="w-4 h-4 text-[#064E3B]" />
+            {t.products.scanInvoice}
+          </button>
+          <button
+            type="button"
+            onClick={openAddModal}
+            disabled={!isOnline}
+            className="min-h-[44px] px-4 py-2 bg-[#064E3B] hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <Plus className="w-4 h-4" />
+            {t.products.addProduct}
+          </button>
+        </div>
       </div>
 
       {error && !modalOpen && (
@@ -427,6 +449,18 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {importMode && (
+        <ProductImportModal
+          mode={importMode}
+          store={store}
+          categories={categories}
+          isOnline={isOnline}
+          language={language}
+          onClose={() => setImportMode(null)}
+          onImported={onDataChanged}
+        />
       )}
     </div>
   );

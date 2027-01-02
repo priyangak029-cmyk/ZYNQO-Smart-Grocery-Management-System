@@ -1,12 +1,15 @@
 import type {
   AiForecastInsight,
   Bill,
+  BulkImportResult,
+  BulkProductRow,
   ExpiryLog,
   InventoryLog,
   Language,
   PendingOp,
   Product,
   SalesReport,
+  ScannedInvoiceResult,
   StoreSettings,
   User,
   VelocityForecastResponse,
@@ -97,6 +100,23 @@ export const api = {
   deleteProduct: (id: number) =>
     apiFetch<{ deleted: boolean }>(`/api/products/${id}`, {
       method: 'DELETE',
+    }),
+
+  bulkImportProducts: (payload: {
+    products: BulkProductRow[];
+    duplicateMode: 'skip' | 'update';
+    quantityMode: 'set' | 'add';
+    source: 'csv' | 'invoice';
+  }) =>
+    apiFetch<BulkImportResult>('/api/products/bulk-import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  scanInvoice: (payload: { imageBase64: string; mimeType: string }) =>
+    apiFetch<ScannedInvoiceResult>('/api/products/scan-invoice', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   adjustStock: (id: number, payload: { delta?: number; new_quantity?: number; reason?: string; note?: string }) =>

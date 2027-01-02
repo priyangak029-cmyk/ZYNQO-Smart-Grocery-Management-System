@@ -20,11 +20,23 @@ import {
   computeBillingVelocityForecast,
   generateAiForecastInsights,
 } from './server/forecast.ts';
+import {
+  bulkImportProducts,
+  extractProductsFromInvoiceImage,
+} from './server/productImport.ts';
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 
-app.use(express.json({ limit: '2mb' }));
+const defaultJsonParser = express.json({ limit: '2mb' });
+const invoiceJsonParser = express.json({ limit: '10mb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/products/scan-invoice') {
+    invoiceJsonParser(req, res, next);
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -315,6 +327,74 @@ app.post('/api/products', requireAuth, (req: AuthenticatedRequest, res) => {
   } catch (err) {
     console.error('Create product error:', err);
     res.status(500).json({ error: 'Failed to save product.' });
+  }
+});
+
+// Bulk CSV / invoice review batch import
+app.post('/api/products/bulk-import', requireAuth, (req: AuthenticatedRequest, res) => {
+  try {
+    const { products, duplicateMode, quantityMode, source } = req.body ?? {};
+    if (!Array.isArray(products) || products.length === 0) {
+      res.status(400).json({ error: 'Provide at least one product row to import.' });
+      return;
+    }
+    const result = bulkImportProducts(req.user!.store_id, req.user!.id, products, {
+      duplicateMode: duplicateMode === 'update' ? 'update' : 'skip',
+      quantityMode: quantityMode === 'add' ? 'add' : 'set',
+      source: source === 'invoice' ? 'invoice' : 'csv',
+    });
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to import products.';
+    console.error('Bulk import error:', message);
+    res.status(400).json({ error: message });
+  }
+});
+
+// AI Supplier Invoice / Bill Photo Scan via server-side Gemini Interactions API
+app.post('/api/products/scan-invoice', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { imageBase64, mimeType } = req.body ?? {};
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      res.status(400).json({ error: 'Please upload a supplier invoice image.' });
+      return;
+    }
+    const categoryRows = db
+      .prepare('SELECT DISTINCT category FROM products WHERE store_id = ?')
+      .all(req.user!.store_id) as Array<{ category: string }>;
+    const existingCategories = Array.from(
+      new Set([
+        'Fresh Produce',
+        'Dairy & Eggs',
+        'Grains & Staples',
+        'Oils & Spices',
+        'Beverages',
+        'Bakery',
+        'Snacks',
+        'Personal Care',
+        ...categoryRows.map((r) => r.category).filter(Boolean),
+      ])
+    );
+
+    const result = await extractProductsFromInvoiceImage(
+      imageBase64,
+      typeof mimeType === 'string' ? mimeType : 'image/jpeg',
+      existingCategories
+    );
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to scan supplier invoice.';
+    console.error('Invoice scan error:', message);
+    const status = message.includes('GEMINI_API_KEY')
+      ? 503
+      : message.includes('Unsupported image') || message.includes('too large') || message.includes('empty')
+        ? 400
+        : message.includes('429') || message.includes('RESOURCE_EXHAUSTED')
+          ? 429
+          : message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')
+            ? 403
+            : 502;
+    res.status(status).json({ error: message });
   }
 });
 
