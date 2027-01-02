@@ -1,7 +1,11 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const DB_PATH = path.resolve(process.cwd(), 'zynqo.db');
+// Set ZYNQO_DB_PATH to a mounted persistent-disk path in production.
+// Without it, the database remains in the application working directory.
+const DB_PATH = path.resolve(process.env.ZYNQO_DB_PATH || path.join(process.cwd(), 'zynqo.db'));
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 export const db = new DatabaseSync(DB_PATH);
 
