@@ -8,6 +8,7 @@ import type {
   Language,
   PendingOp,
   Product,
+  ProductBatch,
   SalesReport,
   ScannedInvoiceResult,
   StoreSettings,
@@ -117,6 +118,44 @@ export const api = {
     apiFetch<ScannedInvoiceResult>('/api/products/scan-invoice', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  getProductBatches: (productId: number) =>
+    apiFetch<{ batches: ProductBatch[] }>(`/api/products/${productId}/batches`),
+
+  addProductBatch: (
+    productId: number,
+    payload: {
+      batch_code?: string;
+      quantity: number;
+      expiry_date: string;
+      purchase_price?: number;
+      supplier?: string;
+      update_selling_price?: number;
+    }
+  ) =>
+    apiFetch<{
+      product: Product;
+      batches: ProductBatch[];
+      price_alert: { old_purchase_price: number; new_purchase_price: number; change_pct: number } | null;
+    }>(`/api/products/${productId}/batches`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateProductBatch: (
+    productId: number,
+    batchId: number,
+    payload: { batch_code?: string; quantity?: number; expiry_date?: string; write_off?: boolean; note?: string }
+  ) =>
+    apiFetch<{ product: Product; batches: ProductBatch[] }>(`/api/products/${productId}/batches/${batchId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteProductBatch: (productId: number, batchId: number) =>
+    apiFetch<{ product: Product; batches: ProductBatch[] }>(`/api/products/${productId}/batches/${batchId}`, {
+      method: 'DELETE',
     }),
 
   adjustStock: (id: number, payload: { delta?: number; new_quantity?: number; reason?: string; note?: string }) =>

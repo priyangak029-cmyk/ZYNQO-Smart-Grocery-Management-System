@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock, Layers, X } from 'lucide-react';
 import type { ExpiryLog, Language, Product, StoreSettings, User } from '../../types';
 import { getT } from '../../i18n/translations';
 import { getExpiryStatus } from '../../lib/expiryUtils';
 import { api } from '../../lib/api';
 import { enqueuePendingOp, updateOfflineProductRecord } from '../../lib/offlineDb';
+import { ProductBatchesModal } from './ProductBatchesModal';
 
 interface ExpiryViewProps {
   user: User;
@@ -31,6 +32,7 @@ export const ExpiryView: React.FC<ExpiryViewProps> = ({
   const [filter, setFilter] = useState<'all' | 'expired' | 'upcoming' | 'fresh'>('all');
   const [reminderWindow, setReminderWindow] = useState<number>(store.expiry_reminder_days || 15);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [batchesProduct, setBatchesProduct] = useState<Product | null>(null);
   const [newExpiry, setNewExpiry] = useState('');
   const [newQty, setNewQty] = useState('');
   const [note, setNote] = useState('');
@@ -212,7 +214,12 @@ export const ExpiryView: React.FC<ExpiryViewProps> = ({
                     {p.quantity} {p.unit}
                   </td>
                   <td className="px-4 py-3 font-mono-tabular text-xs font-semibold text-slate-800">
-                    {p.expiry_date}
+                    <div>{p.expiry_date}</div>
+                    {(p.batch_count ?? 0) > 1 && (
+                      <div className="font-sans text-[11px] font-semibold text-[#064E3B] mt-0.5">
+                        {p.batch_count} active batches
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {status === 'expired' ? (
@@ -232,19 +239,30 @@ export const ExpiryView: React.FC<ExpiryViewProps> = ({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingProduct(p);
-                        setNewExpiry(p.expiry_date);
-                        setNewQty(String(p.quantity));
-                        setNote('');
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-emerald-700 text-xs font-semibold text-slate-800"
-                    >
-                      {t.expiry.updateExpiry}
-                    </button>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setBatchesProduct(p)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-emerald-700 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                        title="Manage expiry batches (FIFO)"
+                      >
+                        <Layers className="w-3.5 h-3.5 text-[#064E3B]" />
+                        Batches
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingProduct(p);
+                          setNewExpiry(p.expiry_date);
+                          setNewQty(String(p.quantity));
+                          setNote('');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:border-emerald-700 text-xs font-semibold text-slate-800"
+                      >
+                        {t.expiry.updateExpiry}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -365,6 +383,18 @@ export const ExpiryView: React.FC<ExpiryViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {batchesProduct && (
+        <ProductBatchesModal
+          product={batchesProduct}
+          store={store}
+          user={user}
+          isOnline={isOnline}
+          language={language}
+          onClose={() => setBatchesProduct(null)}
+          onDataChanged={onDataChanged}
+        />
       )}
     </div>
   );

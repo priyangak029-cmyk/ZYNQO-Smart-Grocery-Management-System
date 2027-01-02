@@ -6,6 +6,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  ScanBarcode,
   Search,
   Trash2,
   WifiOff,
@@ -15,6 +16,7 @@ import type { Bill, BillItem, Language, Product, StoreSettings, User } from '../
 import { getT } from '../../i18n/translations';
 import { api } from '../../lib/api';
 import { enqueuePendingOp, putOfflineBill, updateOfflineProductRecord } from '../../lib/offlineDb';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 
 interface BillingViewProps {
   user: User;
@@ -54,6 +56,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [activeReceipt, setActiveReceipt] = useState<Bill | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -97,6 +100,24 @@ export const BillingView: React.FC<BillingViewProps> = ({
       }
       return [...prev, { product, quantity: 1 }];
     });
+  };
+
+  const handleBarcodeAdd = (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return false;
+    const match = products.find((p) => p.product_code.trim().toUpperCase() === code);
+    if (!match) {
+      setFeedback({ type: 'error', msg: `No product found with barcode / ID "${code}".` });
+      return false;
+    }
+    if (match.quantity <= 0) {
+      setFeedback({ type: 'error', msg: `"${match.name}" is out of stock.` });
+      return false;
+    }
+    addToCart(match);
+    setSearch('');
+    setFeedback({ type: 'success', msg: `Added ${match.name} to bill.` });
+    return true;
   };
 
   const updateCartQty = (productId: number, delta: number) => {
@@ -256,15 +277,37 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Product Selector */}
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <div className="relative mb-4">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.billing.searchProducts}
-                className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
+            <div className="flex gap-2 mb-4">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && search.trim()) {
+                      const exact = products.find(
+                        (p) => p.product_code.trim().toUpperCase() === search.trim().toUpperCase()
+                      );
+                      if (exact) {
+                        e.preventDefault();
+                        handleBarcodeAdd(exact.product_code);
+                      }
+                    }
+                  }}
+                  placeholder={t.billing.searchProducts}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="h-11 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                title="Scan barcode"
+              >
+                <ScanBarcode className="w-4 h-4 text-[#064E3B]" />
+                {language === 'ta' ? 'ஸ்கேன்' : 'Scan'}
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
@@ -617,6 +660,18 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {scannerOpen && (
+        <BarcodeScannerModal
+          language={language}
+          title={language === 'ta' ? 'பில்லில் சேர்க்க ஸ்கேன் செய்' : 'Scan Barcode to Add to Bill'}
+          onDetected={(code) => {
+            setScannerOpen(false);
+            handleBarcodeAdd(code);
+          }}
+          onClose={() => setScannerOpen(false)}
+        />
       )}
     </div>
   );

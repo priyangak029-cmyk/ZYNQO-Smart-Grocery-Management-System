@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { db } from './db.ts';
+import { db, syncProductFromBatches } from './db.ts';
 
 export type DuplicateMode = 'skip' | 'update';
 export type QuantityMode = 'set' | 'add';
@@ -23,11 +23,22 @@ export interface BulkImportRowError {
   message: string;
 }
 
+export interface BulkImportPriceAlert {
+  product_code: string;
+  name: string;
+  old_purchase_price: number;
+  new_purchase_price: number;
+  selling_price: number;
+  change_pct: number;
+  margin_pct: number;
+}
+
 export interface BulkImportResult {
   created: number;
   updated: number;
   skipped: number;
   errors: BulkImportRowError[];
+  price_alerts: BulkImportPriceAlert[];
 }
 
 export interface ScannedInvoiceItem {
@@ -97,7 +108,7 @@ export function bulkImportProducts(
   options: { duplicateMode?: DuplicateMode; quantityMode?: QuantityMode; source?: 'csv' | 'invoice' } = {}
 ): BulkImportResult {
   if (!Array.isArray(items) || items.length === 0) {
-    return { created: 0, updated: 0, skipped: 0, errors: [{ row: 0, message: 'No products provided for import.' }] };
+    return { created: 0, updated: 0, skipped: 0, errors: [{ row: 0, message: 'No products provided for import.' }], price_alerts: [] };
   }
   if (items.length > MAX_BATCH_ROWS) {
     throw new Error(`Batch exceeds maximum of ${MAX_BATCH_ROWS} products per import.`);
@@ -117,6 +128,7 @@ export function bulkImportProducts(
   let updated = 0;
   let skipped = 0;
   const errors: BulkImportRowError[] = [];
+  const priceAlerts: BulkImportPriceAlert[] = [];
 
   const findByCode = db.prepare('SELECT * FROM products WHERE store_id = ? AND product_code = ?');
   const insertProduct = db.prepare(
@@ -140,6 +152,20 @@ export function bulkImportProducts(
     `INSERT INTO expiry_logs (store_id, product_id, user_id, previous_expiry, new_expiry, action, note)
      VALUES (?, ?, ?, ?, ?, 'updated', ?)`
   );
+  const findBatchByExpiry = db.prepare(
+    `SELECT id, quantity FROM product_batches WHERE store_id = ? AND product_id = ? AND expiry_date = ? LIMIT 1`
+  );
+  const countBatches = db.prepare(
+    `SELECT COUNT(*) as cnt FROM product_batches WHERE store_id = ? AND product_id = ?`
+  );
+  const insertBatch = db.prepare(
+    `INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
+  const updateBatchQty = db.prepare(
+    `UPDATE product_batches SET quantity = ?, purchase_price = ?, supplier = ? WHERE id = ?`
+  );
+  const clearBatches = db.prepare(`DELETE FROM product_batches WHERE store_id = ? AND product_id = ?`);
 
   db.exec('BEGIN');
   try {
@@ -201,9 +227,46 @@ export function bulkImportProducts(
         }
         const productId = Number(existing.id);
         const prevQty = Number(existing.quantity) || 0;
+        const prevPurchase = Number(existing.purchase_price) || 0;
         const nextQty = quantityMode === 'add' ? round2(prevQty + cleanQty) : cleanQty;
         const prevExpiry = String(existing.expiry_date || '');
         const nextSupplier = supplier || String(existing.supplier || '');
+
+        if (prevPurchase > 0 && cleanPurchase > prevPurchase) {
+          const changePct = round2(((cleanPurchase - prevPurchase) / prevPurchase) * 100);
+          const marginPct = cleanSelling > 0 ? round2(((cleanSelling - cleanPurchase) / cleanSelling) * 100) : 0;
+          priceAlerts.push({
+            product_code: code,
+            name,
+            old_purchase_price: prevPurchase,
+            new_purchase_price: cleanPurchase,
+            selling_price: cleanSelling,
+            change_pct: changePct,
+            margin_pct: marginPct,
+          });
+        }
+
+        // Maintain multi-batch expiry records
+        if (quantityMode === 'add') {
+          const matchingBatch = findBatchByExpiry.get(storeId, productId, expiryDate) as
+            | { id: number; quantity: number }
+            | undefined;
+          if (matchingBatch) {
+            updateBatchQty.run(
+              round2((Number(matchingBatch.quantity) || 0) + cleanQty),
+              cleanPurchase,
+              nextSupplier,
+              matchingBatch.id
+            );
+          } else {
+            const cntRow = countBatches.get(storeId, productId) as { cnt: number };
+            const batchCode = `BATCH-${(cntRow?.cnt ?? 0) + 1}`;
+            insertBatch.run(storeId, productId, batchCode, cleanQty, expiryDate, cleanPurchase, nextSupplier);
+          }
+        } else {
+          clearBatches.run(storeId, productId);
+          insertBatch.run(storeId, productId, 'BATCH-1', cleanQty, expiryDate, cleanPurchase, nextSupplier);
+        }
 
         updateProduct.run(
           name,
@@ -218,6 +281,7 @@ export function bulkImportProducts(
           productId,
           storeId
         );
+        syncProductFromBatches(storeId, productId);
 
         if (nextQty !== prevQty) {
           insertInvLog.run(
@@ -252,6 +316,7 @@ export function bulkImportProducts(
           lowStockLimit
         );
         const newId = Number(info.lastInsertRowid);
+        insertBatch.run(storeId, newId, 'BATCH-1', cleanQty, expiryDate, cleanPurchase, supplier);
         insertInvLog.run(storeId, newId, userId, cleanQty, 0, cleanQty, 'initial', sourceLabel);
         created++;
       }
@@ -262,7 +327,7 @@ export function bulkImportProducts(
     throw err;
   }
 
-  return { created, updated, skipped, errors };
+  return { created, updated, skipped, errors, price_alerts: priceAlerts };
 }
 
 let cachedAiClient: GoogleGenAI | null = null;

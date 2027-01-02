@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Camera, Edit2, FileSpreadsheet, Plus, Search, Trash2, X } from 'lucide-react';
+import { Camera, Edit2, FileSpreadsheet, Layers, Plus, ScanBarcode, Search, Trash2, X } from 'lucide-react';
 import type { Language, Product, StoreSettings, User } from '../../types';
 import { getT } from '../../i18n/translations';
 import { api } from '../../lib/api';
 import { ProductImportModal } from './ProductImportModal';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
+import { ProductBatchesModal } from './ProductBatchesModal';
 
 interface ProductsViewProps {
   user: User;
@@ -32,6 +34,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [importMode, setImportMode] = useState<'csv' | 'invoice' | null>(null);
+  const [scannerTarget, setScannerTarget] = useState<'search' | 'form' | null>(null);
+  const [batchesProduct, setBatchesProduct] = useState<Product | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -99,6 +103,22 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     setSupplier(p.supplier || '');
     setLowStockLimit(String(p.low_stock_limit ?? 10));
     setModalOpen(true);
+  };
+
+  const handleBarcodeDetected = (code: string) => {
+    const target = scannerTarget;
+    setScannerTarget(null);
+    if (target === 'form') {
+      setProductCode(code);
+      return;
+    }
+    const existing = products.find((p) => p.product_code.trim().toUpperCase() === code);
+    if (existing) {
+      openEditModal(existing);
+    } else {
+      openAddModal();
+      setProductCode(code);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -200,6 +220,15 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             className="w-full h-11 pl-10 pr-4 bg-white rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setScannerTarget('search')}
+          disabled={!isOnline}
+          className="h-11 px-3.5 bg-white hover:bg-slate-50 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+        >
+          <ScanBarcode className="w-4 h-4 text-[#064E3B]" />
+          {language === 'ta' ? 'பார்கோடு' : 'Scan Barcode'}
+        </button>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -246,9 +275,23 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   <td className="px-4 py-3 text-right font-mono-tabular">
                     {p.quantity} {p.unit}
                   </td>
-                  <td className="px-4 py-3 font-mono-tabular text-xs text-slate-700">{p.expiry_date}</td>
+                  <td className="px-4 py-3 font-mono-tabular text-xs text-slate-700">
+                    <div>{p.expiry_date}</div>
+                    {(p.batch_count ?? 0) > 1 && (
+                      <div className="font-sans text-[10px] font-semibold text-[#064E3B]">{p.batch_count} batches</div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-xs text-slate-500">{p.supplier || '—'}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => setBatchesProduct(p)}
+                      disabled={!isOnline}
+                      className="p-2 text-slate-600 hover:text-[#064E3B] hover:bg-emerald-50 rounded-lg disabled:opacity-40"
+                      title="Manage expiry batches (FIFO)"
+                    >
+                      <Layers className="w-4 h-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEditModal(p)}
@@ -315,13 +358,23 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">{t.products.productId}</label>
-                  <input
-                    type="text"
-                    required
-                    value={productCode}
-                    onChange={(e) => setProductCode(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-mono-tabular uppercase"
-                  />
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      value={productCode}
+                      onChange={(e) => setProductCode(e.target.value)}
+                      className="flex-1 h-10 px-3 rounded-xl border border-slate-300 text-sm font-mono-tabular uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setScannerTarget('form')}
+                      className="w-10 h-10 rounded-xl border border-slate-300 hover:border-emerald-700 bg-white flex items-center justify-center text-[#064E3B] shrink-0"
+                      title="Scan barcode"
+                    >
+                      <ScanBarcode className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -424,6 +477,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 </div>
               </div>
 
+              {isOwner && Number(purchasePrice) > 0 && Number(sellingPrice) > 0 && Number(sellingPrice) <= Number(purchasePrice) && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 font-medium">
+                  Margin alert: selling price ({currency}{Number(sellingPrice).toFixed(2)}) is at or below purchase cost ({currency}{Number(purchasePrice).toFixed(2)}).
+                </div>
+              )}
+
               {error && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
                   {error}
@@ -456,10 +515,33 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           mode={importMode}
           store={store}
           categories={categories}
+          existingProducts={products}
+          isOwner={isOwner}
           isOnline={isOnline}
           language={language}
           onClose={() => setImportMode(null)}
           onImported={onDataChanged}
+        />
+      )}
+
+      {scannerTarget && (
+        <BarcodeScannerModal
+          language={language}
+          title={scannerTarget === 'form' ? 'Scan Product Barcode' : 'Scan to Find or Add Product'}
+          onDetected={handleBarcodeDetected}
+          onClose={() => setScannerTarget(null)}
+        />
+      )}
+
+      {batchesProduct && (
+        <ProductBatchesModal
+          product={batchesProduct}
+          store={store}
+          user={user}
+          isOnline={isOnline}
+          language={language}
+          onClose={() => setBatchesProduct(null)}
+          onDataChanged={onDataChanged}
         />
       )}
     </div>

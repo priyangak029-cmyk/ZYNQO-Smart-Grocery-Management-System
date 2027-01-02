@@ -145,7 +145,97 @@ db.exec(`
     message TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS product_batches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    batch_code TEXT NOT NULL DEFAULT 'BATCH-1',
+    quantity REAL NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    expiry_date TEXT NOT NULL,
+    purchase_price REAL NOT NULL DEFAULT 0 CHECK (purchase_price >= 0),
+    supplier TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_product_batches_product ON product_batches (store_id, product_id, expiry_date);
 `);
+
+// Backfill initial batch rows for any existing products that have no batches yet
+(function backfillProductBatches() {
+  const missing = db
+    .prepare(
+      `SELECT p.id, p.store_id, p.quantity, p.expiry_date, p.purchase_price, p.supplier
+       FROM products p
+       WHERE NOT EXISTS (
+         SELECT 1 FROM product_batches b WHERE b.product_id = p.id
+       )`
+    )
+    .all() as Array<{
+    id: number;
+    store_id: number;
+    quantity: number;
+    expiry_date: string;
+    purchase_price: number;
+    supplier: string;
+  }>;
+
+  if (missing.length === 0) return;
+
+  const insertBatch = db.prepare(
+    `INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+     VALUES (?, ?, 'BATCH-1', ?, ?, ?, ?)`
+  );
+  db.exec('BEGIN');
+  try {
+    for (const p of missing) {
+      insertBatch.run(p.store_id, p.id, p.quantity, p.expiry_date, p.purchase_price, p.supplier || '');
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    console.error('Batch backfill error:', err);
+  }
+})();
+
+export function syncProductFromBatches(storeId: number, productId: number): void {
+  const totalRow = db
+    .prepare('SELECT COALESCE(SUM(quantity), 0) as total_qty FROM product_batches WHERE store_id = ? AND product_id = ?')
+    .get(storeId, productId) as { total_qty: number };
+
+  const activeExpiryRow = db
+    .prepare(
+      `SELECT expiry_date FROM product_batches
+       WHERE store_id = ? AND product_id = ? AND quantity > 0
+       ORDER BY expiry_date ASC, id ASC LIMIT 1`
+    )
+    .get(storeId, productId) as { expiry_date: string } | undefined;
+
+  const fallbackExpiryRow = activeExpiryRow
+    ? activeExpiryRow
+    : (db
+        .prepare(
+          `SELECT expiry_date FROM product_batches
+           WHERE store_id = ? AND product_id = ?
+           ORDER BY expiry_date DESC, id DESC LIMIT 1`
+        )
+        .get(storeId, productId) as { expiry_date: string } | undefined);
+
+  const totalQty = Math.max(0, Number(Number(totalRow?.total_qty || 0).toFixed(3)));
+  if (fallbackExpiryRow?.expiry_date) {
+    db.prepare(
+      `UPDATE products SET quantity = ?, expiry_date = ?, updated_at = datetime('now') WHERE id = ? AND store_id = ?`
+    ).run(totalQty, fallbackExpiryRow.expiry_date, productId, storeId);
+  } else {
+    db.prepare(`UPDATE products SET quantity = ?, updated_at = datetime('now') WHERE id = ? AND store_id = ?`).run(
+      totalQty,
+      productId,
+      storeId
+    );
+  }
+}
 
 function addDaysISO(days: number): string {
   const d = new Date();
@@ -184,6 +274,10 @@ export function seedStarterCatalogForStore(storeId: number, ownerId: number): vo
     INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
     VALUES (?, ?, ?, ?, 0, ?, 'initial', 'Starter store catalog')
   `);
+  const insertBatch = db.prepare(`
+    INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+    VALUES (?, ?, 'BATCH-1', ?, ?, ?, ?)
+  `);
 
   db.exec('BEGIN');
   try {
@@ -201,7 +295,9 @@ export function seedStarterCatalogForStore(storeId: number, ownerId: number): vo
         item.supplier,
         item.limit
       );
-      insertLog.run(storeId, Number(res.lastInsertRowid), ownerId, item.qty, item.qty);
+      const productId = Number(res.lastInsertRowid);
+      insertLog.run(storeId, productId, ownerId, item.qty, item.qty);
+      insertBatch.run(storeId, productId, item.qty, item.expiry, item.purchase, item.supplier);
     }
     db.exec('COMMIT');
   } catch (err) {

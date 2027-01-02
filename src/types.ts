@@ -40,6 +40,7 @@ export interface Product {
   expiry_date: string;
   supplier: string;
   low_stock_limit: number;
+  batch_count?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -217,11 +218,34 @@ export interface BulkProductRow {
   low_stock_limit: number;
 }
 
+export interface ProductBatch {
+  id: number;
+  store_id: number;
+  product_id: number;
+  batch_code: string;
+  quantity: number;
+  expiry_date: string;
+  purchase_price: number;
+  supplier: string;
+  created_at?: string;
+}
+
+export interface BulkImportPriceAlert {
+  product_code: string;
+  name: string;
+  old_purchase_price: number;
+  new_purchase_price: number;
+  selling_price: number;
+  change_pct: number;
+  margin_pct: number;
+}
+
 export interface BulkImportResult {
   created: number;
   updated: number;
   skipped: number;
   errors: Array<{ row: number; product_code?: string; message: string }>;
+  price_alerts?: BulkImportPriceAlert[];
 }
 
 export interface ScannedInvoiceItem {

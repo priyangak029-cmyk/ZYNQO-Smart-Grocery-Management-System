@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { db, seedStarterCatalogForStore } from './server/db.ts';
+import { db, seedStarterCatalogForStore, syncProductFromBatches } from './server/db.ts';
 import {
   hashPassword,
   verifyPassword,
@@ -233,9 +233,10 @@ app.patch('/api/auth/language', requireAuth, (req: AuthenticatedRequest, res) =>
 app.get('/api/products', requireAuth, (req: AuthenticatedRequest, res) => {
   const rows = db
     .prepare(
-      `SELECT id, store_id, product_code, name, category, purchase_price, selling_price,
-              quantity, unit, expiry_date, supplier, low_stock_limit, created_at, updated_at
-       FROM products WHERE store_id = ? ORDER BY name ASC`
+      `SELECT p.id, p.store_id, p.product_code, p.name, p.category, p.purchase_price, p.selling_price,
+              p.quantity, p.unit, p.expiry_date, p.supplier, p.low_stock_limit, p.created_at, p.updated_at,
+              (SELECT COUNT(*) FROM product_batches b WHERE b.product_id = p.id AND b.store_id = p.store_id AND b.quantity > 0) as batch_count
+       FROM products p WHERE p.store_id = ? ORDER BY p.name ASC`
     )
     .all(req.user!.store_id);
   res.json({ products: rows });
@@ -317,6 +318,10 @@ app.post('/api/products', requireAuth, (req: AuthenticatedRequest, res) => {
       );
 
     const newId = Number(info.lastInsertRowid);
+    db.prepare(
+      `INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+       VALUES (?, ?, 'BATCH-1', ?, ?, ?, ?)`
+    ).run(req.user!.store_id, newId, qty, String(expiry_date), pPrice, String(supplier).trim());
     db.prepare(
       `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
        VALUES (?, ?, ?, ?, 0, ?, 'initial', 'Product added')`
@@ -542,14 +547,352 @@ app.post('/api/products/:id/adjust-stock', requireAuth, (req: AuthenticatedReque
     return;
   }
 
-  db.prepare(`UPDATE products SET quantity = ?, updated_at = datetime('now') WHERE id = ?`).run(targetQty, productId);
-  db.prepare(
-    `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(req.user!.store_id, productId, req.user!.id, targetQty - prevQty, prevQty, targetQty, String(reason), String(note));
+  const diff = Number((targetQty - prevQty).toFixed(3));
+  db.exec('BEGIN');
+  try {
+    db.prepare(`UPDATE products SET quantity = ?, updated_at = datetime('now') WHERE id = ?`).run(targetQty, productId);
+    if (diff > 0) {
+      const latestBatch = db
+        .prepare(
+          `SELECT id, quantity FROM product_batches WHERE store_id = ? AND product_id = ? ORDER BY expiry_date DESC, id DESC LIMIT 1`
+        )
+        .get(req.user!.store_id, productId) as { id: number; quantity: number } | undefined;
+      if (latestBatch) {
+        db.prepare(`UPDATE product_batches SET quantity = ? WHERE id = ?`).run(
+          Number((Number(latestBatch.quantity) + diff).toFixed(3)),
+          latestBatch.id
+        );
+      } else {
+        const prodRow = db.prepare('SELECT expiry_date, purchase_price, supplier FROM products WHERE id = ?').get(productId) as {
+          expiry_date: string;
+          purchase_price: number;
+          supplier: string;
+        };
+        db.prepare(
+          `INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+           VALUES (?, ?, 'BATCH-1', ?, ?, ?, ?)`
+        ).run(req.user!.store_id, productId, diff, prodRow.expiry_date, prodRow.purchase_price, prodRow.supplier || '');
+      }
+    } else if (diff < 0) {
+      let remaining = Math.abs(diff);
+      const activeBatches = db
+        .prepare(
+          `SELECT id, quantity FROM product_batches WHERE store_id = ? AND product_id = ? AND quantity > 0 ORDER BY expiry_date ASC, id ASC`
+        )
+        .all(req.user!.store_id, productId) as Array<{ id: number; quantity: number }>;
+      for (const b of activeBatches) {
+        if (remaining <= 0) break;
+        const take = Math.min(remaining, Number(b.quantity));
+        db.prepare(`UPDATE product_batches SET quantity = ? WHERE id = ?`).run(
+          Math.max(0, Number((Number(b.quantity) - take).toFixed(3))),
+          b.id
+        );
+        remaining = Number((remaining - take).toFixed(3));
+      }
+    }
+    syncProductFromBatches(req.user!.store_id, productId);
+    db.prepare(
+      `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(req.user!.store_id, productId, req.user!.id, diff, prevQty, targetQty, String(reason), String(note));
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 
-  const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+  const updated = db
+    .prepare(
+      `SELECT p.*, (SELECT COUNT(*) FROM product_batches b WHERE b.product_id = p.id AND b.store_id = p.store_id AND b.quantity > 0) as batch_count
+       FROM products p WHERE p.id = ?`
+    )
+    .get(productId);
   res.json({ product: updated });
+});
+
+// Multi-batch expiry management APIs
+app.get('/api/products/:id/batches', requireAuth, (req: AuthenticatedRequest, res) => {
+  const productId = Number(req.params.id);
+  const exists = db
+    .prepare('SELECT id FROM products WHERE id = ? AND store_id = ?')
+    .get(productId, req.user!.store_id);
+  if (!exists) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+  const batches = db
+    .prepare(
+      `SELECT id, store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier, created_at
+       FROM product_batches
+       WHERE store_id = ? AND product_id = ?
+       ORDER BY expiry_date ASC, id ASC`
+    )
+    .all(req.user!.store_id, productId);
+  res.json({ batches });
+});
+
+app.post('/api/products/:id/batches', requireAuth, (req: AuthenticatedRequest, res) => {
+  const productId = Number(req.params.id);
+  const existing = db
+    .prepare('SELECT * FROM products WHERE id = ? AND store_id = ?')
+    .get(productId, req.user!.store_id) as {
+    id: number;
+    product_code: string;
+    name: string;
+    quantity: number;
+    purchase_price: number;
+    selling_price: number;
+    expiry_date: string;
+    supplier: string;
+  } | undefined;
+
+  if (!existing) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+
+  const {
+    batch_code = '',
+    quantity,
+    expiry_date,
+    purchase_price,
+    supplier,
+    update_selling_price,
+  } = req.body ?? {};
+
+  const qty = Number(quantity);
+  if (!Number.isFinite(qty) || qty < 0) {
+    res.status(400).json({ error: 'Batch quantity must be zero or greater.' });
+    return;
+  }
+  if (!expiry_date || !/^\d{4}-\d{2}-\d{2}$/.test(String(expiry_date))) {
+    res.status(400).json({ error: 'Valid expiry date (YYYY-MM-DD) is required.' });
+    return;
+  }
+
+  const rawPurchase = purchase_price !== undefined && purchase_price !== '' ? Number(purchase_price) : Number(existing.purchase_price);
+  if (!Number.isFinite(rawPurchase) || rawPurchase < 0) {
+    res.status(400).json({ error: 'Invalid purchase price.' });
+    return;
+  }
+
+  const nextPurchase = Number(rawPurchase.toFixed(2));
+  const prevPurchase = Number(existing.purchase_price) || 0;
+  const priceAlert =
+    prevPurchase > 0 && nextPurchase > prevPurchase
+      ? {
+          old_purchase_price: prevPurchase,
+          new_purchase_price: nextPurchase,
+          change_pct: Number((((nextPurchase - prevPurchase) / prevPurchase) * 100).toFixed(1)),
+        }
+      : null;
+
+  const countRow = db
+    .prepare('SELECT COUNT(*) as cnt FROM product_batches WHERE store_id = ? AND product_id = ?')
+    .get(req.user!.store_id, productId) as { cnt: number };
+  const cleanCode = String(batch_code).trim() || `BATCH-${(countRow?.cnt ?? 0) + 1}`;
+  const cleanSupplier = typeof supplier === 'string' && supplier.trim() ? supplier.trim() : existing.supplier || '';
+
+  const prevQty = Number(existing.quantity) || 0;
+  db.exec('BEGIN');
+  try {
+    db.prepare(
+      `INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(req.user!.store_id, productId, cleanCode, qty, String(expiry_date), nextPurchase, cleanSupplier);
+
+    if (req.user!.role === 'owner' && nextPurchase !== prevPurchase) {
+      db.prepare(`UPDATE products SET purchase_price = ? WHERE id = ? AND store_id = ?`).run(
+        nextPurchase,
+        productId,
+        req.user!.store_id
+      );
+    }
+    if (
+      req.user!.role === 'owner' &&
+      typeof update_selling_price === 'number' &&
+      Number.isFinite(update_selling_price) &&
+      update_selling_price >= 0
+    ) {
+      db.prepare(`UPDATE products SET selling_price = ? WHERE id = ? AND store_id = ?`).run(
+        Number(update_selling_price.toFixed(2)),
+        productId,
+        req.user!.store_id
+      );
+    }
+
+    syncProductFromBatches(req.user!.store_id, productId);
+
+    const updatedProd = db.prepare('SELECT quantity FROM products WHERE id = ?').get(productId) as { quantity: number };
+    db.prepare(
+      `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
+       VALUES (?, ?, ?, ?, ?, ?, 'restock', ?)`
+    ).run(req.user!.store_id, productId, req.user!.id, qty, prevQty, updatedProd.quantity, `New batch ${cleanCode} (exp ${expiry_date})`);
+
+    db.prepare(
+      `INSERT INTO expiry_logs (store_id, product_id, user_id, previous_expiry, new_expiry, action, note)
+       VALUES (?, ?, ?, ?, ?, 'batch_added', ?)`
+    ).run(req.user!.store_id, productId, req.user!.id, existing.expiry_date, String(expiry_date), `Batch ${cleanCode} (+${qty})`);
+
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const product = db
+    .prepare(
+      `SELECT p.*, (SELECT COUNT(*) FROM product_batches b WHERE b.product_id = p.id AND b.store_id = p.store_id AND b.quantity > 0) as batch_count
+       FROM products p WHERE p.id = ?`
+    )
+    .get(productId);
+  const batches = db
+    .prepare(
+      `SELECT id, store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier, created_at
+       FROM product_batches WHERE store_id = ? AND product_id = ? ORDER BY expiry_date ASC, id ASC`
+    )
+    .all(req.user!.store_id, productId);
+
+  res.status(201).json({ product, batches, price_alert: priceAlert });
+});
+
+app.patch('/api/products/:id/batches/:batchId', requireAuth, (req: AuthenticatedRequest, res) => {
+  const productId = Number(req.params.id);
+  const batchId = Number(req.params.batchId);
+  const batch = db
+    .prepare('SELECT * FROM product_batches WHERE id = ? AND product_id = ? AND store_id = ?')
+    .get(batchId, productId, req.user!.store_id) as {
+    id: number;
+    batch_code: string;
+    quantity: number;
+    expiry_date: string;
+  } | undefined;
+
+  if (!batch) {
+    res.status(404).json({ error: 'Batch not found.' });
+    return;
+  }
+
+  const { quantity, expiry_date, batch_code, write_off = false, note = '' } = req.body ?? {};
+  const nextExpiry = expiry_date !== undefined ? String(expiry_date) : batch.expiry_date;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nextExpiry)) {
+    res.status(400).json({ error: 'Valid expiry date (YYYY-MM-DD) is required.' });
+    return;
+  }
+  const nextQty = write_off
+    ? 0
+    : quantity !== undefined && Number.isFinite(Number(quantity)) && Number(quantity) >= 0
+      ? Number(quantity)
+      : Number(batch.quantity);
+  const nextCode = typeof batch_code === 'string' && batch_code.trim() ? batch_code.trim() : batch.batch_code;
+
+  const prevProd = db.prepare('SELECT quantity FROM products WHERE id = ?').get(productId) as { quantity: number };
+
+  db.exec('BEGIN');
+  try {
+    db.prepare(`UPDATE product_batches SET batch_code = ?, quantity = ?, expiry_date = ? WHERE id = ?`).run(
+      nextCode,
+      nextQty,
+      nextExpiry,
+      batchId
+    );
+    syncProductFromBatches(req.user!.store_id, productId);
+    const afterProd = db.prepare('SELECT quantity FROM products WHERE id = ?').get(productId) as { quantity: number };
+    const delta = Number((afterProd.quantity - prevProd.quantity).toFixed(3));
+    if (delta !== 0) {
+      db.prepare(
+        `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        req.user!.store_id,
+        productId,
+        req.user!.id,
+        delta,
+        prevProd.quantity,
+        afterProd.quantity,
+        write_off ? 'expiry_writeoff' : 'adjustment',
+        String(note) || `Batch ${nextCode} updated`
+      );
+    }
+    if (nextExpiry !== batch.expiry_date || write_off) {
+      db.prepare(
+        `INSERT INTO expiry_logs (store_id, product_id, user_id, previous_expiry, new_expiry, action, note)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        req.user!.store_id,
+        productId,
+        req.user!.id,
+        batch.expiry_date,
+        nextExpiry,
+        write_off ? 'cleared' : 'batch_updated',
+        String(note) || `Batch ${nextCode}`
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const product = db
+    .prepare(
+      `SELECT p.*, (SELECT COUNT(*) FROM product_batches b WHERE b.product_id = p.id AND b.store_id = p.store_id AND b.quantity > 0) as batch_count
+       FROM products p WHERE p.id = ?`
+    )
+    .get(productId);
+  const batches = db
+    .prepare(
+      `SELECT id, store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier, created_at
+       FROM product_batches WHERE store_id = ? AND product_id = ? ORDER BY expiry_date ASC, id ASC`
+    )
+    .all(req.user!.store_id, productId);
+  res.json({ product, batches });
+});
+
+app.delete('/api/products/:id/batches/:batchId', requireAuth, (req: AuthenticatedRequest, res) => {
+  const productId = Number(req.params.id);
+  const batchId = Number(req.params.batchId);
+  const batch = db
+    .prepare('SELECT id, batch_code, quantity FROM product_batches WHERE id = ? AND product_id = ? AND store_id = ?')
+    .get(batchId, productId, req.user!.store_id) as { id: number; batch_code: string; quantity: number } | undefined;
+
+  if (!batch) {
+    res.status(404).json({ error: 'Batch not found.' });
+    return;
+  }
+
+  const prevProd = db.prepare('SELECT quantity FROM products WHERE id = ?').get(productId) as { quantity: number };
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM product_batches WHERE id = ?').run(batchId);
+    syncProductFromBatches(req.user!.store_id, productId);
+    const afterProd = db.prepare('SELECT quantity FROM products WHERE id = ?').get(productId) as { quantity: number };
+    const delta = Number((afterProd.quantity - prevProd.quantity).toFixed(3));
+    if (delta !== 0) {
+      db.prepare(
+        `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
+         VALUES (?, ?, ?, ?, ?, ?, 'adjustment', ?)`
+      ).run(req.user!.store_id, productId, req.user!.id, delta, prevProd.quantity, afterProd.quantity, `Removed batch ${batch.batch_code}`);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const product = db
+    .prepare(
+      `SELECT p.*, (SELECT COUNT(*) FROM product_batches b WHERE b.product_id = p.id AND b.store_id = p.store_id AND b.quantity > 0) as batch_count
+       FROM products p WHERE p.id = ?`
+    )
+    .get(productId);
+  const batches = db
+    .prepare(
+      `SELECT id, store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier, created_at
+       FROM product_batches WHERE store_id = ? AND product_id = ? ORDER BY expiry_date ASC, id ASC`
+    )
+    .all(req.user!.store_id, productId);
+  res.json({ product, batches });
 });
 
 // Expiry Date Management & Write-off
@@ -581,9 +924,36 @@ app.post('/api/products/:id/update-expiry', requireAuth, (req: AuthenticatedRequ
 
   db.exec('BEGIN');
   try {
+    const earliestBatch = db
+      .prepare(
+        `SELECT id FROM product_batches WHERE store_id = ? AND product_id = ? ORDER BY expiry_date ASC, id ASC LIMIT 1`
+      )
+      .get(req.user!.store_id, productId) as { id: number } | undefined;
+
+    if (write_off_expired) {
+      db.prepare(`UPDATE product_batches SET quantity = 0 WHERE store_id = ? AND product_id = ?`).run(
+        req.user!.store_id,
+        productId
+      );
+    } else if (earliestBatch) {
+      db.prepare(`UPDATE product_batches SET expiry_date = ?, quantity = ? WHERE id = ?`).run(
+        String(expiry_date),
+        targetQty,
+        earliestBatch.id
+      );
+    } else {
+      db.prepare(
+        `INSERT INTO product_batches (store_id, product_id, batch_code, quantity, expiry_date, purchase_price, supplier)
+         VALUES (?, ?, 'BATCH-1', ?, ?, (SELECT purchase_price FROM products WHERE id = ?), (SELECT supplier FROM products WHERE id = ?))`
+      ).run(req.user!.store_id, productId, targetQty, String(expiry_date), productId, productId);
+    }
+
     db.prepare(
       `UPDATE products SET expiry_date = ?, quantity = ?, updated_at = datetime('now') WHERE id = ?`
     ).run(String(expiry_date), targetQty, productId);
+    if (!write_off_expired && earliestBatch) {
+      syncProductFromBatches(req.user!.store_id, productId);
+    }
 
     db.prepare(
       `INSERT INTO expiry_logs (store_id, product_id, user_id, previous_expiry, new_expiry, action, note)
@@ -620,7 +990,12 @@ app.post('/api/products/:id/update-expiry', requireAuth, (req: AuthenticatedRequ
     throw err;
   }
 
-  const updated = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+  const updated = db
+    .prepare(
+      `SELECT p.*, (SELECT COUNT(*) FROM product_batches b WHERE b.product_id = p.id AND b.store_id = p.store_id AND b.quantity > 0) as batch_count
+       FROM products p WHERE p.id = ?`
+    )
+    .get(productId);
   res.json({ product: updated });
 });
 
@@ -752,7 +1127,29 @@ function createBillAtomic(storeId: number, user: AuthenticatedUser, input: Creat
         new_qty: newQty,
       });
 
+      // Deduct FIFO across active batches (oldest expiry date first)
+      let remaining = qty;
+      const activeBatches = db
+        .prepare(
+          `SELECT id, quantity FROM product_batches
+           WHERE store_id = ? AND product_id = ? AND quantity > 0
+           ORDER BY expiry_date ASC, id ASC`
+        )
+        .all(storeId, product.id) as Array<{ id: number; quantity: number }>;
+      for (const batch of activeBatches) {
+        if (remaining <= 0) break;
+        const take = Math.min(remaining, Number(batch.quantity));
+        db.prepare(`UPDATE product_batches SET quantity = ? WHERE id = ?`).run(
+          Math.max(0, Number((Number(batch.quantity) - take).toFixed(3))),
+          batch.id
+        );
+        remaining = Number((remaining - take).toFixed(3));
+      }
+
       db.prepare(`UPDATE products SET quantity = ?, updated_at = datetime('now') WHERE id = ?`).run(newQty, product.id);
+      if (activeBatches.length > 0) {
+        syncProductFromBatches(storeId, product.id);
+      }
       db.prepare(
         `INSERT INTO inventory_logs (store_id, product_id, user_id, change_qty, previous_qty, new_qty, reason, note)
          VALUES (?, ?, ?, ?, ?, ?, 'bill_sale', ?)`

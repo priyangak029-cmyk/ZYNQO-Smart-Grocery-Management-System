@@ -8,10 +8,11 @@ import {
   Loader2,
   Plus,
   Trash2,
+  TrendingUp,
   Upload,
   X,
 } from 'lucide-react';
-import type { BulkImportResult, BulkProductRow, Language, StoreSettings } from '../../types';
+import type { BulkImportResult, BulkProductRow, Language, Product, StoreSettings } from '../../types';
 import { getT } from '../../i18n/translations';
 import { api } from '../../lib/api';
 
@@ -19,6 +20,8 @@ interface ProductImportModalProps {
   mode: 'csv' | 'invoice';
   store: StoreSettings;
   categories: string[];
+  existingProducts: Product[];
+  isOwner: boolean;
   isOnline: boolean;
   language: Language;
   onClose: () => void;
@@ -271,6 +274,8 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
   mode,
   store,
   categories,
+  existingProducts,
+  isOwner,
   isOnline,
   language,
   onClose,
@@ -303,17 +308,51 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
   const [error, setError] = useState('');
   const [result, setResult] = useState<BulkImportResult | null>(null);
 
+  const existingByCode = useMemo(() => {
+    const map = new Map<string, Product>();
+    for (const p of existingProducts) {
+      map.set(p.product_code.trim().toUpperCase(), p);
+    }
+    return map;
+  }, [existingProducts]);
+
   const rowIssues = useMemo(() => {
     let missingExpiry = 0;
     let missingSelling = 0;
     let invalidIdentity = 0;
+    let priceHikes = 0;
+    let lowMargin = 0;
     for (const r of rows) {
       if (!r.name.trim() || !r.product_code.trim()) invalidIdentity++;
       if (!isValidIsoDate(r.expiry_date)) missingExpiry++;
       if (Number(r.selling_price) <= 0) missingSelling++;
+      if (isOwner) {
+        const match = existingByCode.get(r.product_code.trim().toUpperCase());
+        if (match && match.purchase_price > 0 && Number(r.purchase_price) > match.purchase_price) {
+          priceHikes++;
+        }
+        if (Number(r.selling_price) > 0 && Number(r.selling_price) <= Number(r.purchase_price)) {
+          lowMargin++;
+        }
+      }
     }
-    return { missingExpiry, missingSelling, invalidIdentity };
-  }, [rows]);
+    return { missingExpiry, missingSelling, invalidIdentity, priceHikes, lowMargin };
+  }, [rows, existingByCode, isOwner]);
+
+  const applyMarginProtectionPrices = () => {
+    setRows((prev) =>
+      prev.map((r) => {
+        const match = existingByCode.get(r.product_code.trim().toUpperCase());
+        if (!match || match.purchase_price <= 0 || Number(r.purchase_price) <= match.purchase_price) return r;
+        const oldMargin =
+          match.selling_price > match.purchase_price
+            ? (match.selling_price - match.purchase_price) / match.selling_price
+            : 0.15;
+        const nextSell = Math.ceil(Number(r.purchase_price) / Math.max(0.05, 1 - oldMargin));
+        return { ...r, selling_price: nextSell };
+      })
+    );
+  };
 
   const handleDownloadTemplate = () => {
     const sampleExpiry1 = addDaysIso(180);
@@ -679,6 +718,21 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
                   ))}
                 </ul>
               )}
+              {isOwner && result.price_alerts && result.price_alerts.length > 0 && (
+                <div className="mt-2 pt-2 border-t border-emerald-200 text-amber-950 space-y-1">
+                  <p className="font-semibold flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-amber-700" />
+                    Supplier price hikes detected ({result.price_alerts.length}):
+                  </p>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {result.price_alerts.slice(0, 6).map((pa, i) => (
+                      <li key={i}>
+                        {pa.name} ({pa.product_code}): {currency}{pa.old_purchase_price} → {currency}{pa.new_purchase_price} (+{pa.change_pct}%) · margin now {pa.margin_pct}%
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
@@ -726,37 +780,61 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
                 </div>
               </div>
 
-              {(rowIssues.missingExpiry > 0 || rowIssues.missingSelling > 0) && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
-                  <div className="space-y-0.5">
-                    {rowIssues.missingExpiry > 0 && (
-                      <p className="font-medium">
-                        {rowIssues.missingExpiry} row(s) missing expiry date — {t.products.missingExpiryHint}
-                      </p>
-                    )}
-                    {rowIssues.missingSelling > 0 && (
-                      <p className="font-medium">
-                        {rowIssues.missingSelling} row(s) with {currency}0 selling price — {t.products.missingSellingHint}
-                      </p>
-                    )}
-                  </div>
-                  {rowIssues.missingExpiry > 0 && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <input
-                        type="date"
-                        value={bulkExpiryDate}
-                        onChange={(e) => setBulkExpiryDate(e.target.value)}
-                        className="h-8 px-2 rounded-lg border border-amber-300 bg-white font-mono-tabular text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={fillBlankExpiry}
-                        className="h-8 px-3 rounded-lg bg-amber-900 hover:bg-amber-950 text-white font-semibold whitespace-nowrap"
-                      >
-                        Fill Blank
-                      </button>
+              {(rowIssues.missingExpiry > 0 || rowIssues.missingSelling > 0 || rowIssues.priceHikes > 0 || rowIssues.lowMargin > 0) && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col gap-2.5 text-xs text-amber-900">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      {rowIssues.missingExpiry > 0 && (
+                        <p className="font-medium">
+                          {rowIssues.missingExpiry} row(s) missing expiry date — {t.products.missingExpiryHint}
+                        </p>
+                      )}
+                      {rowIssues.missingSelling > 0 && (
+                        <p className="font-medium">
+                          {rowIssues.missingSelling} row(s) with {currency}0 selling price — {t.products.missingSellingHint}
+                        </p>
+                      )}
+                      {isOwner && rowIssues.priceHikes > 0 && (
+                        <p className="font-semibold flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                          {rowIssues.priceHikes} item(s) have a higher supplier cost than last purchase.
+                        </p>
+                      )}
+                      {isOwner && rowIssues.lowMargin > 0 && (
+                        <p className="font-semibold text-red-800">
+                          {rowIssues.lowMargin} item(s) have selling price at or below purchase cost.
+                        </p>
+                      )}
                     </div>
-                  )}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {isOwner && rowIssues.priceHikes > 0 && (
+                        <button
+                          type="button"
+                          onClick={applyMarginProtectionPrices}
+                          className="h-8 px-3 rounded-lg bg-white border border-amber-400 hover:bg-amber-100 text-amber-950 font-semibold whitespace-nowrap"
+                        >
+                          Adjust Sell Prices
+                        </button>
+                      )}
+                      {rowIssues.missingExpiry > 0 && (
+                        <>
+                          <input
+                            type="date"
+                            value={bulkExpiryDate}
+                            onChange={(e) => setBulkExpiryDate(e.target.value)}
+                            className="h-8 px-2 rounded-lg border border-amber-300 bg-white font-mono-tabular text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={fillBlankExpiry}
+                            className="h-8 px-3 rounded-lg bg-amber-900 hover:bg-amber-950 text-white font-semibold whitespace-nowrap"
+                          >
+                            Fill Blank
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -781,6 +859,12 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
                       const zeroSell = Number(r.selling_price) <= 0;
                       const badId = !r.product_code.trim();
                       const badName = !r.name.trim();
+                      const existingMatch = existingByCode.get(r.product_code.trim().toUpperCase());
+                      const costHikePct =
+                        isOwner && existingMatch && existingMatch.purchase_price > 0 && Number(r.purchase_price) > existingMatch.purchase_price
+                          ? Math.round(((Number(r.purchase_price) - existingMatch.purchase_price) / existingMatch.purchase_price) * 100)
+                          : 0;
+                      const lossMargin = isOwner && !zeroSell && Number(r.selling_price) <= Number(r.purchase_price);
                       return (
                         <tr key={idx} className="hover:bg-slate-50/70">
                           <td className="p-1.5">
@@ -817,8 +901,13 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
                               step="0.01"
                               value={r.purchase_price}
                               onChange={(e) => updateRow(idx, 'purchase_price', Number(e.target.value) || 0)}
-                              className="w-full h-8 px-2 rounded-lg border border-slate-200 font-mono-tabular text-right"
+                              className={`w-full h-8 px-2 rounded-lg border font-mono-tabular text-right ${costHikePct > 0 ? 'border-amber-500 bg-amber-50' : 'border-slate-200'}`}
                             />
+                            {costHikePct > 0 && (
+                              <div className="text-[10px] font-semibold text-amber-800 text-right mt-0.5 whitespace-nowrap">
+                                +{costHikePct}% vs {currency}{existingMatch!.purchase_price}
+                              </div>
+                            )}
                           </td>
                           <td className="p-1.5">
                             <input
@@ -827,8 +916,15 @@ export const ProductImportModal: React.FC<ProductImportModalProps> = ({
                               step="0.01"
                               value={r.selling_price}
                               onChange={(e) => updateRow(idx, 'selling_price', Number(e.target.value) || 0)}
-                              className={`w-full h-8 px-2 rounded-lg border font-mono-tabular text-right ${zeroSell ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}
+                              className={`w-full h-8 px-2 rounded-lg border font-mono-tabular text-right ${
+                                zeroSell || lossMargin ? 'border-red-400 bg-red-50' : 'border-slate-200'
+                              }`}
                             />
+                            {lossMargin && (
+                              <div className="text-[10px] font-semibold text-red-700 text-right mt-0.5 whitespace-nowrap">
+                                ≤ cost
+                              </div>
+                            )}
                           </td>
                           <td className="p-1.5">
                             <input
